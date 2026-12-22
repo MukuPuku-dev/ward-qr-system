@@ -39,6 +39,8 @@
       <button class="btn btn-outline" id="testDemoBtn" style="background:transparent; color:#e2e8f0; border-color:#475569;">+ Demo</button>
       <button class="btn btn-primary" onclick="window.open('/poster', '_blank')">🖨️ QR</button>
       <button class="btn btn-secondary" id="openSettingsBtn" title="Settings">⚙️</button>
+      <span id="userRolePill" style="display:none; font-size:0.74rem; font-weight:700; background:#1e293b; color:#e2e8f0; border:1px solid #475569; padding:5px 9px; border-radius:7px;"></span>
+      <button class="btn btn-secondary" id="logoutBtn" style="display:none; background:#7f1d1d;" title="Sign out">🚪</button>
     </div>
   </header>
 
@@ -1047,6 +1049,29 @@
 
   <!-- Toast -->
   <div id="toast" class="toast"></div>
+
+  <!-- Staff / Admin Login Overlay -->
+  <div id="loginOverlay" style="display:none; position:fixed; inset:0; z-index:9999; background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%); align-items:center; justify-content:center; padding:20px;">
+    <form id="loginForm" style="background:#fff; width:100%; max-width:360px; border-radius:16px; padding:26px 24px; box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+      <div style="text-align:center; margin-bottom:16px;">
+        <div style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:999px; padding:3px 12px; font-size:0.75rem; font-weight:800; margin-bottom:8px;">इनरुवा नगरपालिका · वडा नं. २</div>
+        <h2 style="font-size:1.15rem; color:#0f172a;">Ward Office Desk Login</h2>
+        <p style="font-size:0.8rem; color:#64748b; margin-top:3px;">Sign in with your Admin or Staff ID</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">Username</label>
+          <input id="loginUsername" type="text" required autocomplete="username" placeholder="e.g. Mukesh or Savyata" style="width:100%; padding:9px 11px; border:1.5px solid #cbd5e1; border-radius:9px; font-size:0.9rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">Password</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter password" style="width:100%; padding:9px 11px; border:1.5px solid #cbd5e1; border-radius:9px; font-size:0.9rem;" />
+        </div>
+        <div id="loginError" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:8px 10px; border-radius:8px; font-size:0.8rem; font-weight:700;"></div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%; padding:11px; font-size:0.92rem; margin-top:4px;">🔐 Sign In</button>
+      </div>
+    </form>
+  </div>
 
   <script src="/app.js"></script>
 </body>

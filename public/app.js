@@ -1865,12 +1865,89 @@ function togglePhotosPanel() {
 });
 syncLayoutToggles();
 
-// Init
-(async function init() {
+function applyUserRoleUi(user) {
+  state.user = user || null;
+  const pill = document.getElementById('userRolePill');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const settingsBtn = document.getElementById('openSettingsBtn');
+  const deleteBtn = document.getElementById('deleteSubBtn');
+  if (user) {
+    const isAdmin = user.role === 'admin';
+    if (pill) {
+      pill.textContent = isAdmin ? `👑 ${user.username} (Admin)` : `👤 ${user.username} (Staff)`;
+      pill.style.display = 'inline-block';
+    }
+    if (logoutBtn) logoutBtn.style.display = 'inline-block';
+    if (settingsBtn) settingsBtn.style.display = isAdmin ? '' : 'none';
+    if (deleteBtn) deleteBtn.style.display = isAdmin ? '' : 'none';
+  } else {
+    if (pill) pill.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+  }
+}
+
+const logoutBtn = document.getElementById('logoutBtn');
+if (logoutBtn) {
+  logoutBtn.addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    location.reload();
+  });
+}
+
+async function bootDashboard() {
   await loadServices();
   await loadInfo();
   await loadSubmissions();
   connectEvents();
   refreshDonidcrStatus();
   setInterval(refreshDonidcrStatus, 6000);
+}
+
+const loginForm = document.getElementById('loginForm');
+if (loginForm) {
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('loginError');
+    const btn = document.getElementById('loginSubmitBtn');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = '⏳ Signing in...';
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('loginUsername').value.trim(),
+          password: document.getElementById('loginPassword').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Invalid credentials');
+      document.getElementById('loginOverlay').style.display = 'none';
+      applyUserRoleUi(data.user);
+      await bootDashboard();
+      showToast(`✓ Welcome, ${data.user.username}!`);
+    } catch (err) {
+      errEl.textContent = err.message || 'Login failed';
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔐 Sign In';
+    }
+  });
+}
+
+// Init
+(async function init() {
+  try {
+    const meRes = await fetch('/api/auth/me');
+    const me = await meRes.json();
+    if (me.authEnabled && !me.user) {
+      document.getElementById('loginOverlay').style.display = 'flex';
+      setTimeout(() => document.getElementById('loginUsername')?.focus(), 50);
+      return;
+    }
+    if (me.user) applyUserRoleUi(me.user);
+  } catch {}
+  await bootDashboard();
 })();

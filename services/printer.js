@@ -91,8 +91,18 @@ async function printPdfDirectly(pdfPath, printerName, copies = 1) {
     throw new Error('PDF file does not exist for printing.');
   }
   const options = {};
-  if (printerName && printerName.trim()) {
-    options.printer = printerName.trim();
+  const requested = String(printerName || '').trim();
+  let usedPrinter = '';
+  if (requested) {
+    // Check if requested printer actually exists on THIS PC; if not (e.g. different staff PC), auto-fallback to this PC's Default Printer
+    const { printers, defaultPrinter } = await listPrinters();
+    const existsHere = printers.some((p) => p.name.toLowerCase() === requested.toLowerCase());
+    if (existsHere) {
+      options.printer = requested;
+      usedPrinter = requested;
+    } else {
+      usedPrinter = defaultPrinter ? `${defaultPrinter} (Auto-Fallback)` : '(System Default Printer)';
+    }
   }
   const numCopies = Math.min(5, Math.max(1, parseInt(copies, 10) || 1));
   if (numCopies > 1) {
@@ -102,7 +112,7 @@ async function printPdfDirectly(pdfPath, printerName, copies = 1) {
   return {
     printed: true,
     copies: numCopies,
-    printer: options.printer || '(System Default Printer)'
+    printer: usedPrinter || '(System Default Printer)'
   };
 }
 

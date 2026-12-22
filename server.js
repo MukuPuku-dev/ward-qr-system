@@ -43,6 +43,16 @@ const {
   stopFirebaseQueueListener,
   getFirebaseSyncStatus
 } = require('./services/firebaseQueue');
+const {
+  hasUsers,
+  listUsers,
+  upsertUser,
+  deleteUser,
+  verifyLogin,
+  getSessionUser,
+  setSessionCookie,
+  clearSessionCookie
+} = require('./services/auth');
 
 ensureDirs();
 
@@ -79,6 +89,42 @@ app.use((req, res, next) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Auth middleware: attaches req.user from signed cookie, protects Staff/Admin APIs when accounts are configured
+app.use((req, res, next) => {
+  req.user = getSessionUser(req);
+  if (!hasUsers()) return next();
+
+  const p = req.path;
+  // Citizen portal & auth endpoints are always open
+  if (
+    p === '/' || p === '/upload' || p === '/poster' || p === '/favicon.ico'
+    || p.startsWith('/api/auth/')
+    || p === '/api/services'
+    || p === '/api/upload'
+    || p === '/api/client-prefill'
+    || p === '/api/qr.png'
+    || (req.method === 'GET' && /^\/api\/submissions\/[0-9a-f-]{36}(\/preview)?$/i.test(p))
+  ) {
+    return next();
+  }
+
+  if (p.startsWith('/api/') || p.startsWith('/uploads/')) {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Login required', authRequired: true });
+    }
+    const isAdminOnly =
+      p === '/api/settings'
+      || p.startsWith('/api/users')
+      || p.startsWith('/api/tunnel/')
+      || (req.method === 'DELETE' && p.startsWith('/api/submissions/'));
+    if (isAdminOnly && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required (Mukesh).' });
+    }
+  }
+  return next();
+});
+
 app.use('/uploads', express.static(UPLOADS_DIR));
 
 // Multer storage for citizenship photos
@@ -253,6 +299,52 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// --- AUTHENTICATION & STAFF/ADMIN ACCOUNTS ---
+app.get('/api/auth/me', (req, res) => {
+  res.json({
+    authEnabled: hasUsers(),
+    user: req.user || null
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body || {};
+  const user = verifyLogin(username, password);
+  if (!user) {
+    return res.status(401).json({ ok: false, error: 'Invalid username or password' });
+  }
+  setSessionCookie(res, user);
+  res.json({ ok: true, user });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+app.get('/api/users', (req, res) => {
+  res.json({ users: listUsers() });
+});
+
+app.post('/api/users', (req, res) => {
+  try {
+    const { username, password, role } = req.body || {};
+    const saved = upsertUser(username, password, role);
+    res.json({ ok: true, user: saved, users: listUsers() });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/users/:username', (req, res) => {
+  try {
+    deleteUser(req.params.username);
+    res.json({ ok: true, users: listUsers() });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.get('/upload', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'upload.html'));
 });
@@ -314,6 +406,11 @@ app.get('/api/info', async (req, res) => {
     ]);
     const printerInfo = await listPrinters();
 
+    const isAdmin = !hasUsers() || req.user?.role === 'admin';
+    const safeSettings = isAdmin
+      ? settings
+      : { ...settings, geminiApiKey: '', openaiApiKey: '', donidcrPassword: '' };
+
     const tBs = todayBsApprox();
     res.json({
       lanIp: getLocalLanIp(),
@@ -330,7 +427,8 @@ app.get('/api/info', async (req, res) => {
       todayBs: `${tBs.year}/${tBs.month}/${tBs.day}`,
       tunnel,
       firebaseSync,
-      settings
+      user: req.user || null,
+      settings: safeSettings
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
