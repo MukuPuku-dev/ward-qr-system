@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>इनरुवा नगरपालिका, वडा नं. २ — डिजिटल कागजात अपलोड</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', 'Nirmala UI', system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      padding-bottom: 36px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      color: #fff;
+      padding: 18px 16px 20px;
+      text-align: center;
+      border-bottom-left-radius: 22px;
+      border-bottom-right-radius: 22px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .hero h1 { font-size: 1.15rem; font-weight: 800; margin-bottom: 3px; }
+    .hero p { font-size: 0.8rem; opacity: 0.9; }
+
+    .container {
+      max-width: 520px;
+      margin: -10px auto 0;
+      padding: 0 12px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+      margin-top: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .step-title {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .back-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Service Grid */
+    .svc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .svc-btn {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 11px 9px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .svc-btn:hover, .svc-btn:active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      transform: translateY(-1px);
+    }
+    .svc-icon { font-size: 1.35rem; }
+    .svc-np { font-size: 0.85rem; font-weight: 800; color: #0f172a; line-height: 1.25; }
+    .svc-en { font-size: 0.7rem; color: #64748b; }
+
+    /* Upload Slots */
+    .slot {
+      border: 1.5px dashed #93c5fd;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .slot.has-file {
+      border-style: solid;
+      border-color: #22c55e;
+      background: #f0fdf4;
+    }
+    .slot-title { font-size: 0.86rem; font-weight: 800; color: #1e3a8a; margin-bottom: 3px; }
+    .slot-hint { font-size: 0.74rem; color: #64748b; margin-bottom: 8px; }
+    .slot-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .pick-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .pick-btn.secondary { background: #334155; }
+    .thumb-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 9px;
+    }
+    .thumb-item {
+      position: relative;
+      width: 82px;
+      text-align: center;
+    }
+    .thumb-item img {
+      width: 82px;
+      height: 62px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1.5px solid #86efac;
+      display: block;
+    }
+    .thumb-size {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #15803d;
+      margin-top: 2px;
+    }
+    .thumb-rm {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Form fields */
+    .fields { display: flex; flex-direction: column; gap: 9px; margin-top: 6px; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 3px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 14px;
+      font-family: inherit;
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.25);
+    }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .err-box {
+      display: none;
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      color: #b91c1c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+
+    /* Success Screen */
+    .success-box { text-align: center; padding: 10px 4px; }
+    .token-big {
+      display: inline-block;
+      background: #eff6ff;
+      border: 2.5px solid #2563eb;
+      color: #1e3a8a;
+      font-size: 2rem;
+      font-weight: 900;
+      padding: 10px 26px;
+      border-radius: 14px;
+      margin: 12px 0;
+      letter-spacing: 1px;
+    }
+    .sync-pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .sync-pill.live { background: #dcfce7; color: #166534; }
+    .sync-pill.wait { background: #fef3c7; color: #92400e; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-badge">इनरुवा नगरपालिका · २ नं. वडा कार्यालय</div>
+    <h1>डिजिटल कागजात अपलोड पोर्टल</h1>
+    <p>कुनै पनि मोबाइल डाटा वा Wi-Fi बाट कागजात पठाउनुहोस् (24/7 Online)</p>
+  </header>
+
+  <main class="container">
+    <!-- STEP 1: Select Service -->
+    <section id="step1" class="card">
+      <div class="step-title">१. सेवा छान्नुहोस् (Select Service)</div>
+      <div id="serviceGrid" class="svc-grid"></div>
+    </section>
+
+    <!-- STEP 2: Upload Photos & Details -->
+    <section id="step2" class="card hidden">
+      <div class="step-title">
+        <span id="selectedServiceTitle">सेवा</span>
+        <button type="button" class="back-btn" id="backToStep1Btn">← परिवर्तन</button>
+      </div>
+
+      <div id="uploadSlotsContainer"></div>
+
+      <div class="fields" id="extraFieldsContainer"></div>
+
+      <div class="fields" style="margin-top:10px;">
+        <div class="field">
+          <label>सम्पर्क मोबाइल नं. (Phone No. — ऐच्छिक)</label>
+          <input type="tel" id="phoneInput" placeholder="98XXXXXXXX" />
+        </div>
+      </div>
+
+      <div id="errBox" class="err-box"></div>
+
+      <button type="button" class="submit-btn" id="submitBtn">📤 वडा कार्यालयमा पठाउनुहोस् (Submit)</button>
+    </section>
+
+    <!-- STEP 3: Success & Live Token -->
+    <section id="step3" class="card hidden">
+      <div class="success-box">
+        <div style="font-size:2.6rem;">✅</div>
+        <h2 style="color:#15803d; margin-top:4px;">कागजात सफलतापूर्वक पठाइयो!</h2>
+        <div id="tokenDisplay" class="token-big">...</div>
+        <div><span id="syncPill" class="sync-pill wait">⏳ कार्यालयको कम्प्युटरमा जोडिँदैछ...</span></div>
+        <p id="successSub" style="font-size:0.86rem; color:#475569; line-height:1.5; margin-top:6px;">
+          कृपया यो टोकन नं. वडा कार्यालयको काउन्टरमा देखाउनुहोस् ।
+        </p>
+        <button type="button" class="submit-btn" style="background:#2563eb; margin-top:16px;" onclick="location.reload()">
+          ➕ अर्को कागजात पठाउनुहोस् (New Upload)
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FIREBASE_DB_URL = 'https://ward-qr-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+    const SERVICES = [
+      {
+        id: 'photocopy', icon: '🖨️', titleNp: 'फोटोकपी (Photocopy)', titleEn: 'Direct Photocopy',
+        multiPhotocopy: true,
+        extraFields: [
+          { name: 'copies', labelNp: 'प्रति (Copies)', type: 'select', options: ['1', '2', '3', '4', '5'], defaultValue: '1' },
+          { name: 'layoutMode', labelNp: 'लेआउट (Layout)', type: 'select', options: ['auto', 'one_per_page', 'two_per_page', 'id_card'], defaultValue: 'auto' }
+        ]
+      },
+      {
+        id: 'birth_registration', icon: '👶', titleNp: 'बच्चाको जन्म दर्ता', titleEn: 'Birth Registration',
+        slots: [
+          { key: 'frontPhoto', title: '१. बाबुको नागरिकता (Father Citizenship)', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
+          { key: 'backPhoto', title: '२. आमाको नागरिकता (Mother Citizenship)', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
+          { key: 'supportingPhoto', title: '३. अस्पतालको जन्म कार्ड / खोप कार्ड', hint: 'जन्म मिति र अस्पताल AI ले पढ्छ' },
+          { key: 'parentsPhoto', title: '४. बाबु-आमाको विवाह दर्ता (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'childFullNameNp', labelNp: 'बच्चाको पूरा नाम (नेपालीमा)', placeholder: 'उदा: आरव मेहता' },
+          { name: 'childFullNameEn', labelNp: 'Child Full Name (English)', placeholder: 'e.g. Aarav Mehta' },
+          { name: 'childDobBs', labelNp: 'बच्चाको जन्म मिति (वि.सं. YYYY-MM-DD)', placeholder: 'उदा: 2083-05-12' },
+          { name: 'childGender', labelNp: 'लिङ्ग (Gender)', type: 'select', options: ['पुरूष', 'महिला', 'अन्य'], defaultValue: 'पुरूष' },
+          { name: 'informantRole', labelNp: 'सूचक (Informant)', type: 'select', options: ['बाबु', 'आमा', 'बाजे'], defaultValue: 'बाबु' }
+        ]
+      },
+      {
+        id: 'birth_copy', icon: '📜', titleNp: 'जन्म दर्ता प्रतिलिपी', titleEn: 'Old / Backlog Birth Copy',
+        slots: [
+          { key: 'frontPhoto', title: '१. पुरानो जन्म दर्ताको फोटो *', hint: 'दर्ता नं. र मिति स्पष्ट देखिने' },
+          { key: 'backPhoto', title: '२. बाबुको नागरिकता *', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
+          { key: 'supportingPhoto', title: '३. आमाको नागरिकता', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'oldRegFormNo', labelNp: 'पुरानो दर्ता नं. (ऐच्छिक)', placeholder: 'उदा: 200' },
+          { name: 'oldRegDateBs', labelNp: 'पुरानो दर्ता मिति वि.सं. (ऐच्छिक)', placeholder: 'उदा: 2074-10-17' },
+          { name: 'informantRole', labelNp: 'सूचक', type: 'select', options: ['बाबु', 'आमा'], defaultValue: 'आमा' }
+        ]
+      },
+      {
+        id: 'marriage_registration', icon: '💍', titleNp: 'विवाह दर्ता', titleEn: 'Marriage Registration',
+        slots: [
+          { key: 'frontPhoto', title: '१. दुलाहा (पति) को नागरिकता *', hint: 'अगाडि/पछाडि स्पष्ट फोटो' },
+          { key: 'backPhoto', title: '२. दुलही (पत्नी) को नागरिकता *', hint: 'अगाडि/पछाडि स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '३. बाबु-आमाको नागरिकता / विवाह कार्ड (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'marriageDateBs', labelNp: 'विवाह भएको मिति (वि.सं. YYYY-MM-DD)', placeholder: 'उदा: 2082-11-15' },
+          { name: 'marriageVillageLoc', labelNp: 'विवाह भएको स्थान (सामान्यतया दुलहीको ठेगाना)', placeholder: 'AI ले दुलहीको नागरिकताबाट आफै भर्छ' },
+          { name: 'applicantWho', labelNp: 'सूचक', type: 'select', options: ['husband', 'wife'], defaultValue: 'husband' }
+        ]
+      },
+      {
+        id: 'citizenship_copy', icon: '🪪', titleNp: 'नागरिकता प्रतिलिपी', titleEn: 'Citizenship Copy',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको अगाडिको फोटो *', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
+          { key: 'backPhoto', title: '२. नागरिकताको पछाडिको फोटो', hint: 'जारी मिति र अंग्रेजी नामको लागि' }
+        ],
+        extraFields: [
+          { name: 'reason', labelNp: 'प्रतिलिपी लिनुको कारण', type: 'select', options: ['हराएको', 'झुत्रो भएको', 'नयाँ ढाँचाको'], defaultValue: 'हराएको' }
+        ]
+      },
+      {
+        id: 'migration_registration', icon: '🚚', titleNp: 'बसाइँ सराइ दर्ता', titleEn: 'Migration Registration',
+        slots: [
+          { key: 'frontPhoto', title: '१. परिवार मूलीको नागरिकता अगाडि *', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
+          { key: 'backPhoto', title: '२. नागरिकता पछाडि / अन्य सदस्य (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' },
+          { key: 'supportingPhoto', title: '३. लालपुर्जा / पुरानो बसाइँ सराइ (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'migrateFrom', labelNp: 'किसिम (T=सरी जाने / F=सरी आएको)', type: 'select', options: ['T', 'F'], defaultValue: 'T' },
+          { name: 'otherDistrictNp', labelNp: 'सरी जाने/आउने जिल्ला', placeholder: 'उदा: सुनसरी / मोरङ' },
+          { name: 'otherWardNo', labelNp: 'वडा नं.', placeholder: 'उदा: 5' },
+          { name: 'otherVillageLoc', labelNp: 'गाउँ/टोल', placeholder: 'उदा: इटहरी-५' }
+        ]
+      },
+      {
+        id: 'english_relationship', icon: '🌐', titleNp: 'नाता प्रमाणित (English)', titleEn: 'Relationship (EN)',
+        multiFamily: true,
+        slots: [
+          { key: 'frontPhoto', title: '१. आवेदकको नागरिकता *', hint: 'स्पष्ट फोटो' },
+          { key: 'backPhoto', title: '२. NID / Passport (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'formerWardEn', labelNp: 'Former Ward No. (साविक वडा नं. — ऐच्छिक)', placeholder: 'e.g. 7' }
+        ]
+      },
+      {
+        id: 'nepali_relationship', icon: '👨‍👩‍👧‍👦', titleNp: 'नाता प्रमाणित (नेपाली)', titleEn: 'Relationship (NP)',
+        multiFamily: true,
+        slots: [
+          { key: 'frontPhoto', title: '१. आवेदकको नागरिकता *', hint: 'स्पष्ट फोटो' },
+          { key: 'backPhoto', title: '२. नागरिकता पछाडि (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'formerWardNp', labelNp: 'साविक वडा नं. (ऐच्छिक)', placeholder: 'उदा: ७' }
+        ]
+      },
+      {
+        id: 'unmarried', icon: '📄', titleNp: 'अविवाहित प्रमाणित', titleEn: 'Unmarried Cert',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको अगाडिको फोटो *', hint: 'स्पष्ट फोटो' },
+          { key: 'backPhoto', title: '२. नागरिकताको पछाडिको फोटो', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'grandfatherNameNp', labelNp: 'हजुरबुवाको नाम (ऐच्छिक)', placeholder: '' }
+        ]
+      },
+      {
+        id: 'permanent_residence', icon: '🏠', titleNp: 'स्थायी बसोबास', titleEn: 'Permanent Residence',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको फोटो *', hint: 'स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '२. लालपुर्जा / कर रसिद (ऐच्छिक)', hint: 'भएमा राख्नुहोस्' }
+        ],
+        extraFields: [
+          { name: 'livingSinceBs', labelNp: 'कहिलेदेखि बसोबास', placeholder: 'उदा: जन्मदेखि वा २०६५ सालदेखि' }
+        ]
+      },
+      {
+        id: 'economic_hardship', icon: '🏥', titleNp: 'आर्थिक विपन्न / उपचार', titleEn: 'Medical / Hardship',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको फोटो *', hint: 'स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '२. अस्पतालको रिपोर्ट / पुर्जा', hint: 'रोग र अस्पताल AI ले पढ्छ' }
+        ],
+        extraFields: [
+          { name: 'purposeDetailNp', labelNp: 'रोग / कारण (ऐच्छिक)', placeholder: 'उदा: उपचार छुट' },
+          { name: 'targetOfficeNp', labelNp: 'अस्पताल / कार्यालय (ऐच्छिक)', placeholder: '' }
+        ]
+      },
+      {
+        id: 'electricity_meter', icon: '⚡', titleNp: 'विद्युत / कृषि मिटर', titleEn: 'Electricity Meter',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको फोटो *', hint: 'स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '२. लालपुर्जाको फोटो', hint: 'कित्ता नं. AI ले पढ्छ' }
+        ],
+        extraFields: [
+          { name: 'meterTypeNp', labelNp: 'मिटरको किसिम', type: 'select', options: ['घरायसी विद्युत मिटर', 'कृषि विद्युत मिटर', 'थ्री फेज विद्युत मिटर'], defaultValue: 'घरायसी विद्युत मिटर' },
+          { name: 'kittaNo', labelNp: 'कित्ता नं. (ऐच्छिक)', placeholder: '' }
+        ]
+      },
+      {
+        id: 'same_person', icon: '✍️', titleNp: 'दुई नाम एकै व्यक्ति', titleEn: 'Same Person',
+        slots: [
+          { key: 'frontPhoto', title: '१. नागरिकताको फोटो *', hint: 'स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '२. फरक नाम भएको अर्को कागजात *', hint: 'जन्म दर्ता / मार्कसिट / पासपोर्ट' }
+        ],
+        extraFields: [
+          { name: 'addressedToNp', labelNp: 'पेश गर्ने कार्यालय (ऐच्छिक)', placeholder: 'जिल्ला प्रशासन कार्यालय, सुनसरी' }
+        ]
+      },
+      {
+        id: 'marriage_verify', icon: '💍', titleNp: 'विवाह प्रमाणित सिफारिस', titleEn: 'Marriage Verification',
+        slots: [
+          { key: 'frontPhoto', title: '१. आवेदकको नागरिकता *', hint: 'स्पष्ट फोटो' },
+          { key: 'supportingPhoto', title: '२. पति वा पत्नीको नागरिकता *', hint: 'स्पष्ट फोटो' }
+        ],
+        extraFields: [
+          { name: 'marriageDateBs', labelNp: 'विवाह मिति (वि.सं.)', placeholder: 'उदा: २०७८/०१/०९' }
+        ]
+      }
+    ];
+
+    let selectedService = null;
+    const uploaded = {
+      frontPhoto: null,
+      backPhoto: null,
+      supportingPhoto: null,
+      parentsPhoto: null,
+      familyDocs: [],
+      photocopyFiles: []
+    };
+
+    function resetUploads() {
+      uploaded.frontPhoto = null;
+      uploaded.backPhoto = null;
+      uploaded.supportingPhoto = null;
+      uploaded.parentsPhoto = null;
+      uploaded.familyDocs = [];
+      uploaded.photocopyFiles = [];
+    }
+
+    // Compress any phone camera image to <= 1280px JPEG (~100-180 KB) for fast upload & tiny Firebase payload
+    function compressImage(file, maxDim = 1280, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read photo'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            let dataUrl = canvas.toDataURL('image/jpeg', quality);
+            // If still > 260 KB, compress slightly more so multi-photo uploads stay super fast
+            if (dataUrl.length > 350000) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.58);
+            }
+            const kb = Math.round((dataUrl.length * 0.75) / 1024);
+            resolve({ dataUrl, kb });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderServiceGrid() {
+      const grid = document.getElementById('serviceGrid');
+      grid.innerHTML = '';
+      for (const s of SERVICES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'svc-btn';
+        btn.innerHTML = `<span class="svc-icon">${s.icon}</span><span class="svc-np">${s.titleNp}</span><span class="svc-en">${s.titleEn}</span>`;
+        btn.onclick = () => selectService(s);
+        grid.appendChild(btn);
+      }
+    }
+
+    function createSingleSlot(slotDef) {
+      const box = document.createElement('div');
+      box.className = 'slot';
+      box.id = `slot-${slotDef.key}`;
+      box.innerHTML = `
+        <div class="slot-title">${slotDef.title}</div>
+        <div class="slot-hint">${slotDef.hint}</div>
+        <div class="slot-actions">
+          <label class="pick-btn">📷 फोटो खिच्नुहोस्<input type="file" accept="image/*" capture="environment" style="display:none;" /></label>
+          <label class="pick-btn secondary">🖼️ ग्यालरी<input type="file" accept="image/*" style="display:none;" /></label>
+        </div>
+        <div class="thumb-grid"></div>
+      `;
+      const thumbGrid = box.querySelector('.thumb-grid');
+      const handleFiles = async (files) => {
+        const file = files && files[0];
+        if (!file) return;
+        thumbGrid.innerHTML = '<div class="thumb-size">⏳ Compressing...</div>';
+        try {
+          const { dataUrl, kb } = await compressImage(file);
+          uploaded[slotDef.key] = dataUrl;
+          box.classList.add('has-file');
+          thumbGrid.innerHTML = `
+            <div class="thumb-item">
+              <img src="${dataUrl}" />
+              <div class="thumb-size">✓ ${kb} KB</div>
+              <button type="button" class="thumb-rm">✕</button>
+            </div>`;
+          thumbGrid.querySelector('.thumb-rm').onclick = () => {
+            uploaded[slotDef.key] = null;
+            box.classList.remove('has-file');
+            thumbGrid.innerHTML = '';
+          };
+        } catch (err) {
+          thumbGrid.innerHTML = `<div style="color:#dc2626;font-size:0.76rem;">${err.message}</div>`;
+        }
+      };
+      box.querySelectorAll('input[type="file"]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          handleFiles(e.target.files);
+          inp.value = '';
+        });
+      });
+      return box;
+    }
+
+    function createMultiSlot(key, title, hint) {
+      const box = document.createElement('div');
+      box.className = 'slot';
+      box.innerHTML = `
+        <div class="slot-title">${title}</div>
+        <div class="slot-hint">${hint}</div>
+        <div class="slot-actions">
+          <label class="pick-btn">📷 फोटो थप्नुहोस्<input type="file" accept="image/*" capture="environment" style="display:none;" /></label>
+          <label class="pick-btn secondary">🖼️ धेरै फोटो छान्नुहोस्<input type="file" accept="image/*" multiple style="display:none;" /></label>
+        </div>
+        <div class="thumb-grid"></div>
+      `;
+      const thumbGrid = box.querySelector('.thumb-grid');
+      const redraw = () => {
+        thumbGrid.innerHTML = '';
+        const arr = uploaded[key];
+        box.classList.toggle('has-file', arr.length > 0);
+        arr.forEach((item, idx) => {
+          const div = document.createElement('div');
+          div.className = 'thumb-item';
+          div.innerHTML = `<img src="${item.dataUrl}" /><div class="thumb-size">✓ ${item.kb} KB</div><button type="button" class="thumb-rm">✕</button>`;
+          div.querySelector('.thumb-rm').onclick = () => {
+            arr.splice(idx, 1);
+            redraw();
+          };
+          thumbGrid.appendChild(div);
+        });
+      };
+      box.querySelectorAll('input[type="file"]').forEach((inp) => {
+        inp.addEventListener('change', async (e) => {
+          const files = Array.from(e.target.files || []).slice(0, 10 - uploaded[key].length);
+          for (const f of files) {
+            try {
+              const res = await compressImage(f);
+              uploaded[key].push(res);
+              redraw();
+            } catch {}
+          }
+          inp.value = '';
+        });
+      });
+      return box;
+    }
+
+    function selectService(svc) {
+      selectedService = svc;
+      resetUploads();
+      document.getElementById('errBox').style.display = 'none';
+      document.getElementById('selectedServiceTitle').textContent = `${svc.icon} ${svc.titleNp}`;
+
+      const slotsWrap = document.getElementById('uploadSlotsContainer');
+      slotsWrap.innerHTML = '';
+      if (svc.multiPhotocopy) {
+        slotsWrap.appendChild(createMultiSlot('photocopyFiles', '🖨️ फोटोकपी गर्ने कागजातको फोटो (१–१० वटा)', 'सबै फोटो आफै सानो साइजमा कम्प्रेस भएर सिधै प्रिन्ट हुन्छ'));
+      } else {
+        for (const sl of svc.slots || []) {
+          slotsWrap.appendChild(createSingleSlot(sl));
+        }
+        if (svc.multiFamily) {
+          slotsWrap.appendChild(createMultiSlot('familyDocs', '👨‍👩‍👧‍👦 परिवारका अन्य सदस्यको कागजात (ऐच्छिक)', 'नागरिकता वा जन्म दर्ताको फोटो थप्नुहोस्'));
+        }
+      }
+
+      const fieldsWrap = document.getElementById('extraFieldsContainer');
+      fieldsWrap.innerHTML = '';
+      for (const f of svc.extraFields || []) {
+        const div = document.createElement('div');
+        div.className = 'field';
+        const lbl = document.createElement('label');
+        lbl.textContent = f.labelNp;
+        div.appendChild(lbl);
+        let el;
+        if (f.type === 'select') {
+          el = document.createElement('select');
+          for (const optVal of f.options || []) {
+            const o = document.createElement('option');
+            o.value = optVal;
+            o.textContent = optVal;
+            if (optVal === f.defaultValue) o.selected = true;
+            el.appendChild(o);
+          }
+        } else {
+          el = document.createElement('input');
+          el.placeholder = f.placeholder || '';
+        }
+        el.dataset.extraName = f.name;
+        div.appendChild(el);
+        fieldsWrap.appendChild(div);
+      }
+
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('backToStep1Btn').onclick = () => {
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step1').classList.remove('hidden');
+    };
+
+    function makeId() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'sub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    document.getElementById('submitBtn').onclick = async () => {
+      const errBox = document.getElementById('errBox');
+      errBox.style.display = 'none';
+      const extraInputs = {};
+      document.querySelectorAll('[data-extra-name]').forEach((el) => {
+        if (el.value && el.value.trim()) extraInputs[el.dataset.extraName] = el.value.trim();
+      });
+
+      const hasAnyPhoto = Boolean(
+        uploaded.frontPhoto || uploaded.backPhoto || uploaded.supportingPhoto || uploaded.parentsPhoto
+        || uploaded.familyDocs.length || uploaded.photocopyFiles.length
+      );
+      const hasBirthText = selectedService.id === 'birth_registration' && Boolean(extraInputs.childFullNameNp || extraInputs.childFullNameEn);
+      if (!hasAnyPhoto && !hasBirthText) {
+        errBox.textContent = 'कृपया कम्तीमा एउटा कागजातको फोटो राख्नुहोस् ।';
+        errBox.style.display = 'block';
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ पठाइँदैछ (Uploading)...';
+
+      const id = makeId();
+      const shortRef = 'W2-' + id.slice(0, 4).toUpperCase();
+      const payload = {
+        id,
+        serviceType: selectedService.id,
+        phone: (document.getElementById('phoneInput').value || '').trim(),
+        extraInputs,
+        frontPhoto: uploaded.frontPhoto,
+        backPhoto: uploaded.backPhoto,
+        supportingPhoto: uploaded.supportingPhoto,
+        parentsPhoto: uploaded.parentsPhoto,
+        familyDocs: uploaded.familyDocs.map((x) => x.dataUrl),
+        photocopyFiles: uploaded.photocopyFiles.map((x) => x.dataUrl),
+        createdAt: new Date().toISOString()
+      };
+
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/queue/${encodeURIComponent(id)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Upload failed (' + res.status + ')');
+
+        document.getElementById('step2').classList.add('hidden');
+        document.getElementById('step3').classList.remove('hidden');
+        document.getElementById('tokenDisplay').textContent = shortRef;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        // Poll Firebase receipt for up to 25 seconds to show official Office Token # if a staff PC is online
+        const pill = document.getElementById('syncPill');
+        const sub = document.getElementById('successSub');
+        let gotToken = false;
+        for (let i = 0; i < 12; i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          try {
+            const rr = await fetch(`${FIREBASE_DB_URL}/receipts/${encodeURIComponent(id)}.json?t=${Date.now()}`, { cache: 'no-store' });
+            const receipt = await rr.json();
+            if (receipt && receipt.tokenNumber) {
+              document.getElementById('tokenDisplay').textContent = '#' + String(receipt.tokenNumber).padStart(3, '0');
+              pill.className = 'sync-pill live';
+              pill.textContent = '✓ वडा कार्यालयको कम्प्युटरमा प्राप्त भयो!';
+              sub.textContent = 'तपाईंको टोकन नं. तयार छ। कृपया काउन्टरमा यो टोकन नं. देखाउनुहोस् ।';
+              gotToken = true;
+              break;
+            }
+          } catch {}
+        }
+        if (!gotToken) {
+          pill.className = 'sync-pill wait';
+          pill.textContent = '☁️ सुरक्षित रूपमा दर्ता भयो (कार्यालय खुल्नासाथ स्वतः आउँछ)';
+          sub.textContent = 'तपाईंको कागजात सुरक्षित रूपमा सेभ भएको छ। वडा कार्यालयको कम्प्युटर खुल्नासाथ स्टाफको स्क्रिनमा स्वतः आउनेछ ।';
+        }
+      } catch (err) {
+        errBox.textContent = 'पठाउन सकिएन: ' + (err.message || 'इन्टरनेट जाँच गर्नुहोस्');
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📤 वडा कार्यालयमा पठाउनुहोस् (Submit)';
+      }
+    };
+
+    renderServiceGrid();
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "queue": {
+      ".read": true,
+      "$subId": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "receipts": {
+      ".read": true,
+      "$subId": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}

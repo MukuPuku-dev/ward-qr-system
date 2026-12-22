@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>वडा कार्यालय डिजिटल सेवा | Upload Documents</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Nirmala UI', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #e0f2fe 0%, #f1f5f9 45%, #ecfdf5 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      padding: 14px 12px 28px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-radius: 26px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+      color: #fff;
+      padding: 22px 18px 18px;
+      text-align: center;
+      position: relative;
+    }
+    .header h1 { font-size: 1.18rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 4px; }
+    .header p { font-size: 0.82rem; color: rgba(241, 245, 249, 0.88); }
+    .guide-btn {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .guide-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* Pill Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 12px;
+      gap: 8px;
+    }
+    .st-item {
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 6px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      transition: all 0.2s;
+    }
+    .st-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .st-item.active { color: #0f172a; background: #e0f2fe; box-shadow: inset 0 0 0 1.5px #38bdf8; }
+    .st-item.active .st-dot { background: #0284c7; color: #fff; }
+    .st-item.done { color: #065f46; background: #d1fae5; }
+    .st-item.done .st-dot { background: #059669; color: #fff; }
+
+    .body { padding: 20px 18px 22px; }
+    .step-pane { display: none; }
+    .step-pane.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .pane-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+    .pane-sub {
+      font-size: 0.83rem;
+      color: #64748b;
+      margin-bottom: 15px;
+      line-height: 1.45;
+    }
+
+    /* Elevated Service Cards */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+    .service-grid .service-card:last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+    .service-card {
+      border: 1.5px solid #e2e8f0;
+      background: #fff;
+      border-radius: 16px;
+      padding: 14px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .service-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.1);
+    }
+    .service-card:active { transform: scale(0.98); }
+    .service-card.selected {
+      border-color: #0284c7;
+      background: linear-gradient(160deg, #f0f9ff 0%, #ffffff 100%);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+    .sc-icon {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.35rem;
+      margin-bottom: 2px;
+    }
+    .sc-np { font-weight: 800; font-size: 0.92rem; color: #0f172a; line-height: 1.3; }
+    .sc-en { font-size: 0.72rem; color: #0f766e; font-weight: 700; }
+    .sc-desc { font-size: 0.74rem; color: #64748b; line-height: 1.35; }
+
+    /* AI Auto-fill Banner & Field Highlight */
+    .ai-prefill-banner {
+      display: none;
+      background: linear-gradient(135deg, #ecfdf5, #f0f9ff);
+      border: 1.5px solid #34d399;
+      color: #065f46;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .field input.ai-filled, .field select.ai-filled, .field textarea.ai-filled {
+      border-color: #10b981;
+      background: #f0fdf4;
+    }
+
+    /* Checklist Box */
+    .selected-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .selected-banner strong { font-size: 0.94rem; color: #1e3a8a; }
+    .change-link {
+      background: #fff;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .checklist-card {
+      background: #f0fdf4;
+      border: 1.5px solid #86efac;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .checklist-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #166534;
+      margin-bottom: 6px;
+    }
+    .checklist-card ul {
+      padding-left: 18px;
+      font-size: 0.84rem;
+      color: #14532d;
+      line-height: 1.5;
+    }
+
+    /* Upload Boxes */
+    .upload-box {
+      border: 2px dashed #93c5fd;
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 15px 14px;
+      text-align: center;
+      margin-bottom: 12px;
+      transition: all 0.2s;
+      cursor: pointer;
+      position: relative;
+    }
+    .upload-box.has-file { border-color: #16a34a; background: #f0fdf4; border-style: solid; }
+    .upload-box.supporting { border-color: #c084fc; background: #faf5ff; }
+    .upload-box.supporting.has-file { border-color: #16a34a; background: #f0fdf4; }
+    .upload-box input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { font-size: 1.6rem; margin-bottom: 4px; }
+    .upload-title { font-weight: 800; font-size: 0.94rem; color: #1e3a8a; margin-bottom: 3px; }
+    .upload-sub { font-size: 0.8rem; color: #64748b; }
+    .preview-img {
+      display: none; max-width: 100%; max-height: 165px; border-radius: 10px;
+      margin: 10px auto 0; object-fit: contain; border: 1px solid #cbd5e1;
+    }
+    .file-pill {
+      display: none;
+      margin-top: 8px;
+      background: #dcfce7;
+      color: #166534;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Form Fields */
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 5px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 11px;
+      font-size: 0.98rem; font-family: inherit; background: #fff;
+    }
+    .field textarea { min-height: 76px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .nav-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; flex: 0.6; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .error-msg {
+      display: none; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+      padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 12px; font-weight: 600;
+    }
+
+    .success-view { display: none; text-align: center; padding: 30px 18px; }
+    .check-circle {
+      width: 72px; height: 72px; border-radius: 50%; background: #dcfce7; color: #16a34a;
+      display: flex; align-items: center; justify-content: center; font-size: 2.2rem; margin: 0 auto 14px;
+    }
+    .token-badge {
+      display: inline-block; background: #eff6ff; border: 2px solid #2563eb; color: #1e3a8a;
+      font-size: 1.85rem; font-weight: 800; padding: 10px 28px; border-radius: 14px; margin: 12px 0;
+    }
+    .service-pill {
+      display: inline-block; background: #f1f5f9; color: #334155; padding: 5px 13px;
+      border-radius: 999px; font-size: 0.86rem; font-weight: 700; margin: 6px 0;
+    }
+
+    /* Family Member Cards (Relationship Verification) */
+    .rel-quick-card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .rel-quick-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+    }
+    .rel-quick-sub {
+      font-size: 0.76rem;
+      color: #64748b;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .rel-inline-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 390px) {
+      .rel-inline-grid { grid-template-columns: 1fr; }
+    }
+    .rel-input, .rel-select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background: #fff;
+      color: #0f172a;
+    }
+    .rel-input:focus, .rel-select:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+    .member-card {
+      width: 100%;
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .member-card.minor-card {
+      border-color: #f59e0b;
+      background: #fffbeb;
+    }
+    .member-card-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .member-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 1.2rem;
+    }
+    .member-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .member-meta { flex: 1; min-width: 0; }
+    .member-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .member-num {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+    .minor-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #92400e;
+      background: #fef3c7;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .minor-toggle input { width: auto; margin: 0; }
+    .member-rm-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 50%;
+      background: #fee2e2;
+      color: #dc2626;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .member-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .member-fields .span-full { grid-column: span 2; }
+    .ai-mode-hint {
+      display: none;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .ai-mode-hint.skip { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .ai-mode-hint.ai { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    /* User Form Preview on Success Screen */
+    .user-preview-box {
+      margin: 14px 0 16px;
+      text-align: left;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .user-preview-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .user-preview-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+    .user-preview-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .preview-mini-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid #93c5fd;
+      background: #fff;
+      color: #1d4ed8;
+      font-family: inherit;
+    }
+    .preview-status {
+      text-align: center;
+      padding: 18px 10px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border-radius: 10px;
+    }
+    .preview-stage {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #e5e7eb;
+      position: relative;
+      display: none;
+    }
+    .preview-stage iframe {
+      width: 820px;
+      height: 1160px;
+      border: none;
+      transform-origin: top left;
+      display: block;
+      background: #fff;
+    }
+    .preview-note {
+      margin-top: 7px;
+      font-size: 0.76rem;
+      color: #64748b;
+      text-align: center;
+    }
+
+    /* Guide Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      z-index: 100;
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-card {
+      background: #fff;
+      width: 100%;
+      max-width: 480px;
+      max-height: 85vh;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-head {
+      padding: 14px 16px;
+      background: #1e3a8a;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head button {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      width: 30px; height: 30px; border-radius: 50%; font-size: 1rem; cursor: pointer;
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .guide-row {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .guide-row h4 { font-size: 0.92rem; color: #1e3a8a; margin-bottom: 4px; }
+    .guide-row ul { padding-left: 18px; font-size: 0.82rem; color: #334155; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1 id="headerTitle">इनरुवा नगरपालिका, २ नं. वडा कार्यालय</h1>
+      <p>सजिलो डिजिटल फाराम सेवा · Easy Document Upload</p>
+      <button type="button" class="guide-btn" onclick="openGuide()">❓ कुन सेवाको लागि के अपलोड गर्ने? (Upload Guide)</button>
+    </div>
+
+    <div class="stepper" id="stepper">
+      <div class="st-item active" id="st1"><div class="st-dot">१</div><span>सेवा छान्नुहोस्</span></div>
+      <div class="st-item" id="st2"><div class="st-dot">२</div><span>फोटो अपलोड</span></div>
+      <div class="st-item" id="st3"><div class="st-dot">३</div><span>पठाउनुहोस्</span></div>
+    </div>
+
+    <form id="uploadForm" class="body">
+      <div id="errorBox" class="error-msg"></div>
+
+      <!-- STEP 1: Choose Service -->
+      <div class="step-pane active" id="pane1">
+        <div class="pane-title">तपाईंलाई कुन सेवा चाहिन्छ?</div>
+        <div class="pane-sub">तलको सेवामध्ये एक छान्नुहोस् (Choose a service below)</div>
+        <div class="service-grid" id="serviceGrid"></div>
+      </div>
+
+      <!-- STEP 2: Upload Documents -->
+      <div class="step-pane" id="pane2">
+        <div class="selected-banner">
+          <strong id="chosenServiceLabel">🪪 नागरिकता प्रतिलिपी</strong>
+          <button type="button" class="change-link" onclick="goToStep(1)">बदल्नुहोस्</button>
+        </div>
+
+        <div class="checklist-card">
+          <div class="checklist-title">📋 यस सेवाको लागि अपलोड गर्नुपर्ने कागजात (What to Upload):</div>
+          <ul id="serviceChecklist"></ul>
+        </div>
+
+        <div class="upload-box" id="frontBox">
+          <input type="file" id="frontPhoto" name="frontPhoto" accept="image/*,.pdf" />
+          <div class="upload-icon">📸</div>
+          <div class="upload-title" id="frontTitle">१. नागरिकताको अगाडिको फोटो (Front Side) *</div>
+          <div class="upload-sub" id="frontStatus">क्यामेरा खोल्न वा फाइल छान्न यहाँ थिच्नुहोस् (Tap to Camera / Gallery)</div>
+          <img id="frontPreview" class="preview-img" alt="Front" />
+          <div id="frontPill" class="file-pill"></div>
+        </div>
+
+        <div class="upload-box" id="backBox">
+          <input type="file" id="backPhoto" name="backPhoto" accept="image/*,.pdf" />
+          <div class="upload-icon">🔄</div>
+          <div class="upload-title" id="backTitle">२. नागरिकताको पछाडिको फोटो (Back Side)</div>
+          <div class="upload-sub" id="backStatus">ऐच्छिक — अंग्रेजी नाम र ठेगानाको लागि राख्नुहोस्</div>
+          <img id="backPreview" class="preview-img" alt="Back" />
+          <div id="backPill" class="file-pill"></div>
+        </div>
+
+        <div class="upload-box supporting" id="supportingBox" style="display:none;">
+          <input type="file" id="supportingPhoto" name="supportingPhoto" accept="image/*,.pdf" />
+          <div class="upload-icon">📎</div>
+          <div class="upload-title" id="supportingTitle">३. थप कागजात</div>
+          <div class="upload-sub" id="supportingStatus">फोटो वा PDF छान्नुहोस्</div>
+          <img id="supportingPreview" class="preview-img" alt="Supporting" />
+          <div id="supportingPill" class="file-pill"></div>
+        </div>
+
+        <div class="upload-box supporting" id="parentsBox" style="display:none;">
+          <input type="file" id="parentsPhoto" name="parentsPhoto" accept="image/*,.pdf" />
+          <div class="upload-icon">👪</div>
+          <div class="upload-title" id="parentsTitle">४. अभिभावकको नागरिकता (ऐच्छिक)</div>
+          <div class="upload-sub" id="parentsStatus">बाबु-आमाको नागरिकता भएमा फोटो राख्नुहोस्</div>
+          <img id="parentsPreview" class="preview-img" alt="Parents" />
+          <div id="parentsPill" class="file-pill"></div>
+        </div>
+
+        <div class="rel-quick-card" id="applicantRelBox" style="display:none;">
+          <div class="rel-quick-title">👤 आवेदकको विवरण (Applicant Details — ऐच्छिक / Optional)</div>
+          <div class="rel-quick-sub">माथि फोटो खिचेपछि यहाँ नाम र नागरिकता नं. भरेमा AI नचलाई तुरुन्तै तयार हुन्छ (खाली छोडेमा AI ले फोटोबाट आफै पढ्छ) ।</div>
+          <div class="rel-inline-grid">
+            <input type="text" id="applicantRelName" class="rel-input" placeholder="Applicant Full Name" />
+            <input type="text" id="applicantRelCtz" class="rel-input" placeholder="Citizenship No. (ना.प्र.नं.)" />
+          </div>
+        </div>
+
+        <div class="upload-box supporting" id="familyDocsBox" style="display:none; cursor:default;">
+          <input type="file" id="familyDocsCamera" accept="image/*" capture="environment" style="display:none; position:static; width:0; height:0;" />
+          <input type="file" id="familyDocsGallery" accept="image/*,.pdf" multiple style="display:none; position:static; width:0; height:0;" />
+          <div class="upload-icon">👨‍👩‍👧‍👦</div>
+          <div class="upload-title" id="familyDocsTitle">३. परिवारका सदस्यहरू (Family Members &amp; Minors)</div>
+          <div class="upload-sub" id="familyDocsStatus">सदस्यको फोटो थप्नुहोस् र चाहनुभएमा नाम, नाता र नागरिकता नं. भर्नुहोस् । नाबालक (Minor) को लागि फोटो बिना पनि थप्न मिल्छ ।</div>
+          <div style="display:flex; gap:8px; margin-top:10px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" id="addFamilyCameraBtn" style="flex:1; min-width:130px; padding:10px 10px; border:none; border-radius:10px; background:#2563eb; color:#fff; font-weight:800; font-size:0.84rem; cursor:pointer; font-family:inherit;">📸 क्यामेरा (+ Photo)</button>
+            <button type="button" id="addFamilyGalleryBtn" style="flex:1; min-width:125px; padding:10px 10px; border:1.5px solid #93c5fd; border-radius:10px; background:#fff; color:#1d4ed8; font-weight:800; font-size:0.84rem; cursor:pointer; font-family:inherit;">🖼️ ग्यालरी (Gallery)</button>
+            <button type="button" id="addMinorNoPhotoBtn" style="flex:1 1 100%; padding:10px 12px; border:1.5px dashed #d97706; border-radius:10px; background:#fffbeb; color:#92400e; font-weight:800; font-size:0.84rem; cursor:pointer; font-family:inherit;">👶 नाबालक / फोटो बिना सदस्य थप्नुहोस् (+ Add Minor / No Photo)</button>
+          </div>
+          <div id="familyDocsPill" class="file-pill"></div>
+          <div id="familyDocsList" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;"></div>
+          <div id="relAiModeHint" class="ai-mode-hint"></div>
+        </div>
+
+        <div class="upload-box supporting" id="photocopyDocsBox" style="display:none; cursor:default; border-color:#0d9488; background:#f0fdfa;">
+          <input type="file" id="photocopyCamera" accept="image/*" capture="environment" multiple style="display:none; position:static; width:0; height:0;" />
+          <input type="file" id="photocopyGallery" accept="image/*,.pdf" multiple style="display:none; position:static; width:0; height:0;" />
+          <div class="upload-icon">🖨️</div>
+          <div class="upload-title" style="color:#0f766e;">कागजातको फोटो खिच्नुहोस् वा छान्नुहोस् (1–15 Photos / PDF)</div>
+          <div class="upload-sub">क्यामेराबाट एकपछि अर्को धेरै फोटो खिच्न वा ग्यालरीबाट एकैपटक धेरै फोटो छान्न मिल्छ — AI बिना सिधै प्रिन्ट हुन्छ ।</div>
+          <div style="display:flex; gap:8px; margin-top:10px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" id="addPhotocopyCameraBtn" style="flex:1; min-width:130px; padding:11px 10px; border:none; border-radius:10px; background:#0f766e; color:#fff; font-weight:800; font-size:0.86rem; cursor:pointer; font-family:inherit;">📸 क्यामेरा (+ Photo)</button>
+            <button type="button" id="addPhotocopyGalleryBtn" style="flex:1; min-width:135px; padding:11px 10px; border:1.5px solid #0d9488; border-radius:10px; background:#fff; color:#0f766e; font-weight:800; font-size:0.86rem; cursor:pointer; font-family:inherit;">🖼️ ग्यालरी (Multiple)</button>
+          </div>
+          <div id="photocopyPill" class="file-pill"></div>
+          <div id="photocopyList" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; justify-content:center;"></div>
+          <div style="margin-top:12px; text-align:left; background:#fff; border:1px solid #cbd5e1; border-radius:11px; padding:10px; display:grid; grid-template-columns:1fr 1.6fr; gap:8px;">
+            <div>
+              <label style="display:block; font-size:0.76rem; font-weight:700; color:#334155; margin-bottom:3px;">प्रति (Copies)</label>
+              <select id="photocopyCopies" class="rel-select">
+                <option value="1">1 Copy</option>
+                <option value="2">2 Copies</option>
+                <option value="3">3 Copies</option>
+                <option value="4">4 Copies</option>
+                <option value="5">5 Copies</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-size:0.76rem; font-weight:700; color:#334155; margin-bottom:3px;">पाना लेआउट (Layout)</label>
+              <select id="photocopyLayout" class="rel-select">
+                <option value="auto">Auto (2 photos → 1 A4, else 1/page)</option>
+                <option value="one_per_page">1 Photo / Page (Full A4)</option>
+                <option value="two_per_page">2 Photos / Page (Half A4)</option>
+                <option value="id_card">ID Card Size (2 per A4)</option>
+              </select>
+            </div>
+            <label style="grid-column:span 2; display:flex; align-items:center; gap:7px; font-size:0.8rem; font-weight:700; color:#334155; cursor:pointer; margin-top:2px;">
+              <input type="checkbox" id="photocopyBw" checked style="width:auto;" />
+              <span>स्पष्ट श्यामश्वेत फोटोकपी (High-Contrast B&amp;W Print)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="nav-row" id="step2NavRow">
+          <button type="button" class="btn btn-secondary" onclick="goToStep(1)">← पछाडि</button>
+          <button type="button" id="step2NextBtn" class="btn btn-primary" onclick="nextFromUploads()">अर्को चरण →</button>
+          <button type="submit" id="photocopyDirectSubmitBtn" class="btn btn-success" style="display:none;">🖨️ सिधै प्रिन्ट पठाउनुहोस् (Print Now)</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Easy Optional Inputs & Submit -->
+      <div class="step-pane" id="pane3">
+        <div class="pane-title">अन्तिम चरण: विवरण जाँच तथा पठाउनुहोस्</div>
+        <div class="pane-sub">विवरण जाँच गर्नुहोस्, आवश्यक भए सच्याउनुहोस् र पठाउनुहोस् ।</div>
+
+        <div id="aiPrefillBanner" class="ai-prefill-banner"></div>
+
+        <div id="dynamicFields"></div>
+
+        <div class="field">
+          <label for="phone">सम्पर्क मोबाइल नम्बर (Phone Number - Optional)</label>
+          <input type="tel" id="phone" name="phone" placeholder="98XXXXXXXX" inputmode="numeric" />
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" onclick="goToStep(2)">← पछाडि</button>
+          <button type="submit" id="submitBtn" class="btn btn-success">✓ पठाउनुहोस् (Submit)</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="successView" class="success-view">
+      <div class="check-circle">✓</div>
+      <h2>कागजात सफलतापूर्वक प्राप्त भयो!</h2>
+      <div class="service-pill" id="doneServicePill"></div>
+      <div><span class="token-badge" id="tokenBadge">#001</span></div>
+      <p id="modeMsg" style="color:#334155; font-size:0.94rem; line-height:1.55; margin-bottom:10px;"></p>
+
+      <div id="userPreviewBox" class="user-preview-box" style="display:none;">
+        <div class="user-preview-head">
+          <div class="user-preview-title">👁️ फाराम प्रिभ्यू (Form Preview)</div>
+          <div class="user-preview-actions">
+            <button type="button" id="refreshUserPreviewBtn" class="preview-mini-btn">🔄 Refresh</button>
+            <a id="openFullPreviewBtn" href="#" target="_blank" class="preview-mini-btn" style="background:#2563eb; color:#fff; border-color:#2563eb;">🔍 ठूलो हेर्नुहोस्</a>
+          </div>
+        </div>
+        <div id="userPreviewStatus" class="preview-status">⏳ तपाईंको फाराम तयार हुँदैछ... कृपया केहि सेकेन्ड पर्खनुहोस् ।</div>
+        <div id="userPreviewStage" class="preview-stage">
+          <iframe id="userPreviewFrame" title="Form Preview"></iframe>
+        </div>
+        <div class="preview-note">कुनै विवरण सच्याउनुपरेमा काउन्टरमा कर्मचारीलाई जानकारी दिनुहोस् ।</div>
+      </div>
+
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="resetForm()">अर्को सेवाको लागि अपलोड गर्नुहोस्</button>
+    </div>
+  </div>
+
+  <!-- Upload Guide Modal -->
+  <div class="modal-bg" id="guideModal" onclick="if(event.target===this) closeGuide()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong>📋 कुन सेवाको लागि के अपलोड गर्ने?</strong>
+        <button type="button" onclick="closeGuide()">✕</button>
+      </div>
+      <div class="modal-body" id="guideBody"></div>
+    </div>
+  </div>
+
+  <script>
+    let services = [];
+    let selectedServiceId = 'citizenship_copy';
+    let currentStep = 1;
+    let clientAiAutoFillEnabled = true;
+    let lastPrefillId = null;
+
+    function openGuide() { document.getElementById('guideModal').style.display = 'flex'; }
+    function closeGuide() { document.getElementById('guideModal').style.display = 'none'; }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      if (!msg) { box.style.display = 'none'; return; }
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+
+    function goToStep(step) {
+      showError('');
+      currentStep = step;
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById(`pane${i}`).classList.toggle('active', i === step);
+        const st = document.getElementById(`st${i}`);
+        st.classList.toggle('active', i === step);
+        st.classList.toggle('done', i < step);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function loadServices() {
+      const res = await fetch('/api/services?qr=1');
+      const data = await res.json();
+      services = data.services || [];
+      clientAiAutoFillEnabled = data.clientAiAutoFill !== false;
+      if (data.officeTitle) {
+        document.getElementById('headerTitle').textContent = data.officeTitle;
+      }
+      renderServiceGrid();
+      renderGuideModal();
+    }
+
+    function renderServiceGrid() {
+      const grid = document.getElementById('serviceGrid');
+      grid.innerHTML = '';
+      for (const s of services) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'service-card' + (s.id === selectedServiceId ? ' selected' : '');
+        btn.dataset.id = s.id;
+        btn.innerHTML = `
+          <div class="sc-icon">${s.icon}</div>
+          <div class="sc-np">${s.titleNp}</div>
+          <div class="sc-en">${s.titleEn}</div>
+          <div class="sc-desc">${s.descNp || ''}</div>
+        `;
+        btn.onclick = () => {
+          selectService(s.id);
+          goToStep(2);
+        };
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderGuideModal() {
+      const body = document.getElementById('guideBody');
+      body.innerHTML = services.map((s) => `
+        <div class="guide-row">
+          <h4>${s.icon} ${s.titleNp} (${s.titleEn})</h4>
+          <ul>${(s.uploadGuideNp || []).map((line) => `<li>${line}</li>`).join('')}</ul>
+        </div>
+      `).join('');
+    }
+
+    function selectService(id) {
+      selectedServiceId = id;
+      document.querySelectorAll('.service-card').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.id === id);
+      });
+      const svc = services.find((s) => s.id === id);
+      if (!svc) return;
+
+      document.getElementById('chosenServiceLabel').textContent = `${svc.icon} ${svc.titleNp}`;
+      document.getElementById('serviceChecklist').innerHTML =
+        (svc.uploadGuideNp || []).map((item) => `<li>${item}</li>`).join('');
+
+      const isPhoto = Boolean(svc.isPhotocopy);
+      const frontBox = document.getElementById('frontBox');
+      const backBox = document.getElementById('backBox');
+      if (frontBox) frontBox.style.display = isPhoto ? 'none' : 'block';
+      if (backBox) backBox.style.display = isPhoto ? 'none' : 'block';
+
+      const photoBox = document.getElementById('photocopyDocsBox');
+      const nextBtn = document.getElementById('step2NextBtn');
+      const photoSubmitBtn = document.getElementById('photocopyDirectSubmitBtn');
+      if (photoBox) photoBox.style.display = isPhoto ? 'block' : 'none';
+      if (nextBtn) nextBtn.style.display = isPhoto ? 'none' : 'inline-block';
+      if (photoSubmitBtn) photoSubmitBtn.style.display = isPhoto ? 'inline-block' : 'none';
+      if (isPhoto) renderPhotocopyList();
+
+      // Custom upload slot titles (e.g. Birth Registration asks for Father/Mother Citizenship + Birth Card)
+      if (svc.uploadSlots) {
+        document.getElementById('frontTitle').textContent = svc.uploadSlots.frontTitleNp;
+        document.getElementById('frontStatus').textContent = svc.uploadSlots.frontHintNp;
+        document.getElementById('backTitle').textContent = svc.uploadSlots.backTitleNp;
+        document.getElementById('backStatus').textContent = svc.uploadSlots.backHintNp;
+      } else {
+        document.getElementById('frontTitle').textContent = '१. नागरिकताको अगाडिको फोटो (Front Side) *';
+        document.getElementById('frontStatus').textContent = 'क्यामेरा खोल्न वा फाइल छान्न यहाँ थिच्नुहोस् (Tap to Camera / Gallery)';
+        document.getElementById('backTitle').textContent = '२. नागरिकताको पछाडिको फोटो (Back Side)';
+        document.getElementById('backStatus').textContent = 'ऐच्छिक — अंग्रेजी नाम र ठेगानाको लागि राख्नुहोस्';
+      }
+
+      // Configure supporting document slot
+      const supBox = document.getElementById('supportingBox');
+      if (svc.supportingDoc) {
+        supBox.style.display = 'block';
+        document.getElementById('supportingTitle').textContent = `३. ${svc.supportingDoc.titleNp}`;
+        document.getElementById('supportingStatus').textContent = svc.supportingDoc.hintNp || svc.supportingDoc.titleEn;
+      } else {
+        supBox.style.display = 'none';
+      }
+
+      // Configure optional 4th Parents Citizenship slot
+      const parBox = document.getElementById('parentsBox');
+      if (svc.optionalParentsDoc) {
+        parBox.style.display = 'block';
+        document.getElementById('parentsTitle').textContent = `४. ${svc.optionalParentsDoc.titleNp}`;
+        document.getElementById('parentsStatus').textContent = svc.optionalParentsDoc.hintNp || svc.optionalParentsDoc.titleEn;
+      } else {
+        parBox.style.display = 'none';
+      }
+
+      // Configure multi-file Family Documents slot (Relationship Verification — English & Nepali)
+      const famBox = document.getElementById('familyDocsBox');
+      const appRelBox = document.getElementById('applicantRelBox');
+      if (famBox) {
+        famBox.style.display = svc.multiFamilyDocs ? 'block' : 'none';
+      }
+      if (appRelBox) {
+        appRelBox.style.display = svc.multiFamilyDocs ? 'block' : 'none';
+        const isNepRel = svc.relationshipLang === 'ne';
+        document.getElementById('applicantRelName').placeholder = isNepRel
+          ? 'आवेदकको पूरा नाम (उदा: सञ्जय यादव)'
+          : 'Applicant Full Name (e.g. Mr. Sanjay Yadav)';
+        document.getElementById('applicantRelCtz').placeholder = isNepRel
+          ? 'आवेदकको नागरिकता नं. (ऐच्छिक)'
+          : 'Applicant Citizenship No. (optional)';
+      }
+      if (svc.multiFamilyDocs) {
+        renderFamilyDocsList();
+      }
+
+      // Build Step 3 extra fields
+      const container = document.getElementById('dynamicFields');
+      container.innerHTML = '';
+      for (const f of svc.extraFields || []) {
+        const wrap = document.createElement('div');
+        wrap.className = 'field';
+        const label = document.createElement('label');
+        label.textContent = `${f.labelNp} (${f.labelEn})`;
+        wrap.appendChild(label);
+
+        let input;
+        if (f.type === 'select') {
+          input = document.createElement('select');
+          for (const optVal of f.options || []) {
+            const opt = document.createElement('option');
+            opt.value = optVal;
+            opt.textContent = optVal;
+            if (optVal === f.defaultValue) opt.selected = true;
+            input.appendChild(opt);
+          }
+        } else if (f.type === 'textarea') {
+          input = document.createElement('textarea');
+          input.placeholder = f.placeholder || '';
+        } else {
+          input = document.createElement('input');
+          input.type = 'text';
+          input.placeholder = f.placeholder || '';
+        }
+        input.dataset.extraName = f.name;
+        wrap.appendChild(input);
+        container.appendChild(wrap);
+      }
+    }
+
+    async function nextFromUploads() {
+      const front = document.getElementById('frontPhoto').files[0];
+      const back = document.getElementById('backPhoto').files[0];
+      const sup = document.getElementById('supportingPhoto').files[0];
+      const par = document.getElementById('parentsPhoto').files[0];
+      const svc = services.find((s) => s.id === selectedServiceId);
+      const isRel = Boolean(svc && svc.multiFamilyDocs);
+      const isBirth = selectedServiceId === 'birth_registration';
+      const hasApplicantText = isRel && document.getElementById('applicantRelName').value.trim().length > 0;
+      const hasFamilyEntries = isRel && familyEntries.length > 0;
+
+      // For Birth Registration, parents may not have citizenship photos — allow proceeding directly to Step 3 to enter details!
+      if (!isBirth && !front && !back && !sup && !par && !hasFamilyEntries && !hasApplicantText) {
+        showError(isRel
+          ? 'कृपया आवेदकको फोटो अपलोड गर्नुहोस् वा तल नाम/परिवार विवरण थप्नुहोस् ।'
+          : 'कृपया कम्तीमा नागरिकताको अगाडिको फोटो अपलोड गर्नुहोस् ।');
+        return;
+      }
+      if (isRel) {
+        for (let i = 0; i < familyEntries.length; i++) {
+          const item = familyEntries[i];
+          if (!item.file && !item.name.trim()) {
+            showError(`सदस्य #${i + 1} (फोटो नभएको) को नाम लेख्नुहोस् ।`);
+            return;
+          }
+        }
+      }
+
+      const familyPhotoFiles = isRel ? familyEntries.filter((e) => e.file).map((e) => e.file) : [];
+      const hasAnyUploadedPhoto = Boolean(front || back || sup || par || familyPhotoFiles.length > 0);
+      const banner = document.getElementById('aiPrefillBanner');
+      if (banner) banner.style.display = 'none';
+      lastPrefillId = null;
+
+      // If Admin enabled clientAiAutoFill and at least 1 photo was uploaded, run AI prefill now!
+      if (clientAiAutoFillEnabled && hasAnyUploadedPhoto && selectedServiceId !== 'photocopy') {
+        const nextBtn = document.getElementById('step2NextBtn');
+        const origText = nextBtn ? nextBtn.textContent : 'अर्को चरण →';
+        if (nextBtn) {
+          nextBtn.disabled = true;
+          nextBtn.textContent = '✨ AI ले कागजात पढ्दैछ...';
+        }
+        try {
+          const fd = new FormData();
+          if (front) fd.append('frontPhoto', front);
+          if (back) fd.append('backPhoto', back);
+          if (sup) fd.append('supportingPhoto', sup);
+          if (par) fd.append('parentsPhoto', par);
+          for (const ff of familyPhotoFiles.slice(0, 10)) fd.append('familyDocs', ff);
+          fd.append('serviceType', selectedServiceId);
+          if (isRel) {
+            fd.append('extraInputs', JSON.stringify({
+              applicantName: document.getElementById('applicantRelName').value.trim(),
+              applicantCitizenshipNo: document.getElementById('applicantRelCtz').value.trim()
+            }));
+          }
+
+          const resp = await fetch('/api/client-prefill', { method: 'POST', body: fd });
+          const data = await resp.json();
+          if (resp.ok && data.ok && data.fields) {
+            lastPrefillId = data.prefillId || null;
+            let filledCount = 0;
+            document.querySelectorAll('[data-extra-name]').forEach((el) => {
+              const key = el.dataset.extraName;
+              const val = data.fields[key];
+              if (val && !el.value.trim()) {
+                el.value = val;
+                el.classList.add('ai-filled');
+                filledCount++;
+              }
+            });
+            if (isRel) {
+              const appNameEl = document.getElementById('applicantRelName');
+              const appCtzEl = document.getElementById('applicantRelCtz');
+              if (appNameEl && !appNameEl.value.trim() && data.fields.applicantName) {
+                appNameEl.value = data.fields.applicantName;
+                filledCount++;
+              }
+              if (appCtzEl && !appCtzEl.value.trim() && data.fields.applicantCitizenshipNo) {
+                appCtzEl.value = data.fields.applicantCitizenshipNo;
+                filledCount++;
+              }
+            }
+            if (banner) {
+              banner.style.display = 'block';
+              banner.textContent = filledCount > 0
+                ? `✨ AI ले कागजातबाट ${filledCount} वटा विवरण आफै भरिदियो — कृपया जाँच गरी आवश्यक भए सच्याउनुहोस् ।`
+                : '✓ कागजात विश्लेषण सम्पन्न भयो — कृपया तलको विवरण जाँच गरी पठाउनुहोस् ।';
+            }
+          }
+        } catch (err) {
+          // Non-blocking: if prefill fails, still move smoothly to Step 3
+          console.warn('Client AI prefill skipped:', err);
+        } finally {
+          if (nextBtn) {
+            nextBtn.disabled = false;
+            nextBtn.textContent = origText;
+          }
+        }
+      }
+
+      goToStep(3);
+    }
+
+    function bindFilePreview(inputId, previewId, boxId, statusId, pillId) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(previewId);
+      const box = document.getElementById(boxId);
+      const status = document.getElementById(statusId);
+      const pill = document.getElementById(pillId);
+      input.addEventListener('change', () => {
+        showError('');
+        const file = input.files && input.files[0];
+        if (!file) return;
+        box.classList.add('has-file');
+        pill.style.display = 'inline-block';
+        pill.textContent = '✓ ' + file.name;
+        status.textContent = 'फाइल छानियो (अर्को छान्न पुन: थिच्नुहोस्)';
+        if (file.type && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            preview.src = e.target.result;
+            preview.style.display = 'block';
+          };
+          reader.readAsDataURL(file);
+        } else {
+          preview.style.display = 'none';
+        }
+        if (typeof updateRelAiHint === 'function') updateRelAiHint();
+      });
+    }
+
+    bindFilePreview('frontPhoto', 'frontPreview', 'frontBox', 'frontStatus', 'frontPill');
+    bindFilePreview('backPhoto', 'backPreview', 'backBox', 'backStatus', 'backPill');
+    bindFilePreview('supportingPhoto', 'supportingPreview', 'supportingBox', 'supportingStatus', 'supportingPill');
+    bindFilePreview('parentsPhoto', 'parentsPreview', 'parentsBox', 'parentsStatus', 'parentsPill');
+
+    // Structured Family Member & Minor Collector (up to 10 photo docs + unlimited minors without photo)
+    let familyEntries = [];
+    let familyEntrySeq = 1;
+
+    const RELATION_OPTIONS_EN = [
+      { value: '', label: '— नाता छान्नुहोस् (ऐच्छिक) —' },
+      { value: "Applicant's Father", label: 'बुवा' },
+      { value: "Applicant's Mother", label: 'आमा' },
+      { value: "Applicant's Wife", label: 'श्रीमती' },
+      { value: "Applicant's Husband", label: 'श्रीमान्' },
+      { value: "Applicant's Son", label: 'छोरा' },
+      { value: "Applicant's Daughter", label: 'छोरी' },
+      { value: "Applicant's Brother", label: 'दाजु / भाइ' },
+      { value: "Applicant's Sister", label: 'दिदी / बहिनी' },
+      { value: "Applicant's Grandfather", label: 'हजुरबुवा' },
+      { value: "Applicant's Grandmother", label: 'हजुरआमा' },
+      { value: "Applicant's Daughter-in-law", label: 'बुहारी' },
+      { value: "Applicant's Son-in-law", label: 'ज्वाइँ' },
+      { value: "Applicant's Grandson", label: 'नाति' },
+      { value: "Applicant's Granddaughter", label: 'नातिनी' },
+      { value: "Applicant's Uncle", label: 'काका' },
+      { value: "Applicant's Aunt", label: 'काकी' },
+      { value: '__OTHER__', label: 'अन्य (आफै लेख्नुहोस्)' }
+    ];
+
+    const RELATION_OPTIONS_NE = [
+      { value: '', label: '— नाता छान्नुहोस् (ऐच्छिक) —' },
+      { value: 'बुवा', label: 'बुवा' },
+      { value: 'आमा', label: 'आमा' },
+      { value: 'श्रीमती', label: 'श्रीमती' },
+      { value: 'श्रीमान्', label: 'श्रीमान्' },
+      { value: 'छोरा', label: 'छोरा' },
+      { value: 'छोरी', label: 'छोरी' },
+      { value: 'दाजु', label: 'दाजु' },
+      { value: 'भाइ', label: 'भाइ' },
+      { value: 'दिदी', label: 'दिदी' },
+      { value: 'बहिनी', label: 'बहिनी' },
+      { value: 'हजुरबुवा', label: 'हजुरबुवा' },
+      { value: 'हजुरआमा', label: 'हजुरआमा' },
+      { value: 'बुहारी', label: 'बुहारी' },
+      { value: 'ज्वाइँ', label: 'ज्वाइँ' },
+      { value: 'नाति', label: 'नाति' },
+      { value: 'नातिनी', label: 'नातिनी' },
+      { value: 'काका', label: 'काका' },
+      { value: 'काकी', label: 'काकी' },
+      { value: '__OTHER__', label: 'अन्य (आफै लेख्नुहोस्)' }
+    ];
+
+    function isNepaliRelService() {
+      const svc = services.find((s) => s.id === selectedServiceId);
+      return Boolean(svc && svc.relationshipLang === 'ne');
+    }
+
+    function updateRelAiHint() {
+      const hintEl = document.getElementById('relAiModeHint');
+      if (!hintEl) return;
+      const svc = services.find((s) => s.id === selectedServiceId);
+      if (!svc || !svc.multiFamilyDocs) {
+        hintEl.style.display = 'none';
+        return;
+      }
+      const front = document.getElementById('frontPhoto').files[0];
+      const appName = document.getElementById('applicantRelName').value.trim();
+      const appCtz = document.getElementById('applicantRelCtz').value.trim();
+      const applicantComplete = Boolean(appName && (appCtz || !front));
+      const allFamilyComplete = familyEntries.every((e) => {
+        const relVal = e.relation === '__OTHER__' ? e.customRelation.trim() : e.relation.trim();
+        if (!e.file) return Boolean(e.name.trim() && relVal);
+        if (e.isMinor) return Boolean(e.name.trim() && relVal);
+        return Boolean(e.name.trim() && relVal && e.docNo.trim());
+      });
+      if ((appName || familyEntries.length > 0) && applicantComplete && allFamilyComplete) {
+        hintEl.style.display = 'block';
+        hintEl.className = 'ai-mode-hint skip';
+        hintEl.textContent = '⚡ सबै विवरण भरियो — AI नचलाई तुरुन्तै फाराम तयार हुन्छ (Instant / 0 AI Calls)';
+      } else if (front || familyEntries.some((e) => e.file)) {
+        hintEl.style.display = 'block';
+        hintEl.className = 'ai-mode-hint ai';
+        hintEl.textContent = '🤖 खाली छोडेको विवरण AI ले फोटोबाट आफै पढ्नेछ (Missing fields will be read by AI)';
+      } else {
+        hintEl.style.display = 'none';
+      }
+    }
+
+    document.getElementById('applicantRelName').addEventListener('input', updateRelAiHint);
+    document.getElementById('applicantRelCtz').addEventListener('input', updateRelAiHint);
+
+    function renderFamilyDocsList() {
+      const box = document.getElementById('familyDocsBox');
+      const pill = document.getElementById('familyDocsPill');
+      const list = document.getElementById('familyDocsList');
+      const camBtn = document.getElementById('addFamilyCameraBtn');
+      const isNep = isNepaliRelService();
+      const relOpts = isNep ? RELATION_OPTIONS_NE : RELATION_OPTIONS_EN;
+      list.innerHTML = '';
+
+      const photoCount = familyEntries.filter((e) => e.file).length;
+
+      if (!familyEntries.length) {
+        box.classList.remove('has-file');
+        pill.style.display = 'none';
+        if (camBtn) {
+          camBtn.textContent = '📸 क्यामेरा (+ Photo)';
+          camBtn.disabled = false;
+        }
+        updateRelAiHint();
+        return;
+      }
+
+      box.classList.add('has-file');
+      pill.style.display = 'inline-block';
+      const minorCount = familyEntries.filter((e) => !e.file).length;
+      pill.textContent = `✓ ${familyEntries.length} जना सदस्य थपियो (${photoCount} फोटो${minorCount ? `, ${minorCount} फोटो बिना` : ''})`;
+      if (camBtn) {
+        camBtn.textContent = photoCount >= 10
+          ? '✓ १० फोटो पूरा (Max 10)'
+          : `📸 अर्को फोटो खिच्नुहोस् (+${photoCount + 1})`;
+        camBtn.disabled = photoCount >= 10;
+      }
+
+      familyEntries.forEach((entry, idx) => {
+        const card = document.createElement('div');
+        card.className = 'member-card' + (entry.isMinor ? ' minor-card' : '');
+
+        // Top row: thumbnail + badge + minor toggle + remove
+        const top = document.createElement('div');
+        top.className = 'member-card-top';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'member-thumb';
+        if (entry.file) {
+          if (entry.previewUrl) {
+            const img = document.createElement('img');
+            img.src = entry.previewUrl;
+            thumb.appendChild(img);
+          } else {
+            thumb.textContent = '📄';
+          }
+        } else {
+          thumb.textContent = '👶';
+        }
+        top.appendChild(thumb);
+
+        const meta = document.createElement('div');
+        meta.className = 'member-meta';
+        const badgeRow = document.createElement('div');
+        badgeRow.className = 'member-badge-row';
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'member-num';
+        numSpan.textContent = entry.file
+          ? `सदस्य #${idx + 1} (फोटो संलग्न)`
+          : `सदस्य #${idx + 1} (फोटो बिना / नाबालक)`;
+        badgeRow.appendChild(numSpan);
+
+        const minorLbl = document.createElement('label');
+        minorLbl.className = 'minor-toggle';
+        const minorChk = document.createElement('input');
+        minorChk.type = 'checkbox';
+        minorChk.checked = Boolean(entry.isMinor);
+        minorChk.onchange = () => {
+          entry.isMinor = minorChk.checked;
+          renderFamilyDocsList();
+        };
+        minorLbl.appendChild(minorChk);
+        minorLbl.appendChild(document.createTextNode('नाबालक (Minor)'));
+        badgeRow.appendChild(minorLbl);
+
+        meta.appendChild(badgeRow);
+        top.appendChild(meta);
+
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'member-rm-btn';
+        rm.textContent = '✕';
+        rm.title = 'Remove';
+        rm.onclick = () => {
+          familyEntries.splice(idx, 1);
+          renderFamilyDocsList();
+        };
+        top.appendChild(rm);
+        card.appendChild(top);
+
+        // Input fields: Name, Relation dropdown, Citizenship / Birth ID No.
+        const fields = document.createElement('div');
+        fields.className = 'member-fields';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'rel-input span-full';
+        nameInput.value = entry.name;
+        nameInput.placeholder = entry.file
+          ? (isNep ? 'सदस्यको नाम (ऐच्छिक — फोटोबाट AI ले पढ्छ)' : 'Member Name (optional — AI reads from photo)')
+          : (isNep ? 'नाबालक / सदस्यको पूरा नाम (अनिवार्य) *' : 'Minor / Member Full Name (Required) *');
+        nameInput.oninput = (ev) => {
+          entry.name = ev.target.value;
+          updateRelAiHint();
+        };
+        fields.appendChild(nameInput);
+
+        const relSelect = document.createElement('select');
+        relSelect.className = 'rel-select';
+        for (const opt of relOpts) {
+          const o = document.createElement('option');
+          o.value = opt.value;
+          o.textContent = opt.label;
+          if (opt.value === entry.relation) o.selected = true;
+          relSelect.appendChild(o);
+        }
+        relSelect.onchange = (ev) => {
+          entry.relation = ev.target.value;
+          if (entry.relation !== '__OTHER__') entry.customRelation = '';
+          renderFamilyDocsList();
+        };
+        fields.appendChild(relSelect);
+
+        const docInput = document.createElement('input');
+        docInput.type = 'text';
+        docInput.className = 'rel-input';
+        docInput.value = entry.docNo;
+        docInput.placeholder = entry.isMinor
+          ? (isNep ? 'जन्म दर्ता नं. (ऐच्छिक / खाली)' : 'Birth ID No. (optional)')
+          : (isNep ? 'नागरिकता नं. (ऐच्छिक)' : 'Citizenship No. (optional)');
+        docInput.oninput = (ev) => {
+          entry.docNo = ev.target.value;
+          updateRelAiHint();
+        };
+        fields.appendChild(docInput);
+
+        if (entry.relation === '__OTHER__') {
+          const customInput = document.createElement('input');
+          customInput.type = 'text';
+          customInput.className = 'rel-input span-full';
+          customInput.value = entry.customRelation || '';
+          customInput.placeholder = isNep ? 'नाता लेख्नुहोस् (उदा: फुपु, मामा...)' : "Type relation (e.g. Applicant's Nephew)";
+          customInput.oninput = (ev) => {
+            entry.customRelation = ev.target.value;
+            updateRelAiHint();
+          };
+          fields.appendChild(customInput);
+        }
+
+        card.appendChild(fields);
+        list.appendChild(card);
+      });
+
+      updateRelAiHint();
+    }
+
+    function appendFamilyFiles(fileList) {
+      showError('');
+      const incoming = Array.from(fileList || []);
+      for (const f of incoming) {
+        const photoCount = familyEntries.filter((e) => e.file).length;
+        if (photoCount >= 10) {
+          showError('बढीमा १० वटा परिवारको कागजात फोटो मात्र थप्न मिल्छ (Max 10 photos).');
+          break;
+        }
+        const entry = {
+          id: familyEntrySeq++,
+          file: f,
+          previewUrl: null,
+          name: '',
+          relation: '',
+          customRelation: '',
+          docNo: '',
+          isMinor: false
+        };
+        familyEntries.push(entry);
+        if (f.type && f.type.startsWith('image/')) {
+          const r = new FileReader();
+          r.onload = (ev) => {
+            entry.previewUrl = ev.target.result;
+            renderFamilyDocsList();
+          };
+          r.readAsDataURL(f);
+        }
+      }
+      renderFamilyDocsList();
+    }
+
+    document.getElementById('addFamilyCameraBtn').addEventListener('click', () => {
+      document.getElementById('familyDocsCamera').click();
+    });
+    document.getElementById('addFamilyGalleryBtn').addEventListener('click', () => {
+      document.getElementById('familyDocsGallery').click();
+    });
+    document.getElementById('addMinorNoPhotoBtn').addEventListener('click', () => {
+      showError('');
+      familyEntries.push({
+        id: familyEntrySeq++,
+        file: null,
+        previewUrl: null,
+        name: '',
+        relation: '',
+        customRelation: '',
+        docNo: '',
+        isMinor: true
+      });
+      renderFamilyDocsList();
+    });
+    document.getElementById('familyDocsCamera').addEventListener('change', (e) => {
+      appendFamilyFiles(e.target.files);
+      e.target.value = ''; // Reset so user can immediately snap the next family member!
+    });
+    document.getElementById('familyDocsGallery').addEventListener('change', (e) => {
+      appendFamilyFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    // Multi-photo Photocopy Collector (up to 15 photos/PDFs, no front/back restriction, 0 AI)
+    let photocopyFiles = [];
+
+    function renderPhotocopyList() {
+      const box = document.getElementById('photocopyDocsBox');
+      const pill = document.getElementById('photocopyPill');
+      const list = document.getElementById('photocopyList');
+      const camBtn = document.getElementById('addPhotocopyCameraBtn');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (!photocopyFiles.length) {
+        if (box) box.classList.remove('has-file');
+        if (pill) pill.style.display = 'none';
+        if (camBtn) {
+          camBtn.textContent = '📸 क्यामेरा (+ Photo)';
+          camBtn.disabled = false;
+        }
+        return;
+      }
+
+      if (box) box.classList.add('has-file');
+      if (pill) {
+        pill.style.display = 'inline-block';
+        pill.innerHTML = `✓ ${photocopyFiles.length} वटा फाइल छानियो (${photocopyFiles.length}/15) <button type="button" id="clearPhotocopyAllBtn" style="margin-left:8px; border:none; background:#fee2e2; color:#b91c1c; font-weight:800; font-size:0.72rem; padding:2px 7px; border-radius:6px; cursor:pointer;">सबै हटाउनुहोस्</button>`;
+        const clrBtn = document.getElementById('clearPhotocopyAllBtn');
+        if (clrBtn) {
+          clrBtn.onclick = () => {
+            photocopyFiles = [];
+            renderPhotocopyList();
+          };
+        }
+      }
+      if (camBtn) {
+        camBtn.textContent = photocopyFiles.length >= 15
+          ? '✓ १५ वटा पूरा भयो (Max 15)'
+          : `📸 अर्को फोटो खिच्नुहोस् (+${photocopyFiles.length + 1})`;
+        camBtn.disabled = photocopyFiles.length >= 15;
+      }
+
+      photocopyFiles.forEach((f, idx) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'position:relative; width:76px; height:76px; border-radius:10px; overflow:hidden; border:1.5px solid #0d9488; background:#fff; display:flex; align-items:center; justify-content:center;';
+
+        const badge = document.createElement('span');
+        badge.textContent = `#${idx + 1}`;
+        badge.style.cssText = 'position:absolute; left:3px; bottom:3px; background:rgba(15,23,42,0.8); color:#fff; font-size:0.68rem; font-weight:800; padding:1px 5px; border-radius:5px;';
+
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.textContent = '✕';
+        rm.title = 'Remove';
+        rm.style.cssText = 'position:absolute; right:2px; top:2px; width:20px; height:20px; border:none; border-radius:50%; background:#dc2626; color:#fff; font-size:0.7rem; font-weight:800; cursor:pointer; line-height:1; padding:0;';
+        rm.onclick = () => {
+          photocopyFiles.splice(idx, 1);
+          renderPhotocopyList();
+        };
+
+        if (f.type && f.type.startsWith('image/')) {
+          const img = document.createElement('img');
+          img.style.cssText = 'width:100%; height:100%; object-fit:cover;';
+          const r = new FileReader();
+          r.onload = (ev) => { img.src = ev.target.result; };
+          r.readAsDataURL(f);
+          card.appendChild(img);
+        } else {
+          const lbl = document.createElement('span');
+          lbl.textContent = '📄 PDF';
+          lbl.style.cssText = 'font-size:0.72rem; font-weight:700; color:#334155;';
+          card.appendChild(lbl);
+        }
+
+        card.appendChild(badge);
+        card.appendChild(rm);
+        list.appendChild(card);
+      });
+    }
+
+    function appendPhotocopyFiles(fileList) {
+      showError('');
+      for (const f of Array.from(fileList || [])) {
+        if (photocopyFiles.length >= 15) {
+          showError('बढीमा १५ वटा फोटो मात्र छान्न मिल्छ (Max 15 files).');
+          break;
+        }
+        photocopyFiles.push(f);
+      }
+      renderPhotocopyList();
+    }
+
+    document.getElementById('addPhotocopyCameraBtn').addEventListener('click', () => {
+      document.getElementById('photocopyCamera').click();
+    });
+    document.getElementById('addPhotocopyGalleryBtn').addEventListener('click', () => {
+      document.getElementById('photocopyGallery').click();
+    });
+    document.getElementById('photocopyCamera').addEventListener('change', (e) => {
+      appendPhotocopyFiles(e.target.files);
+      e.target.value = '';
+    });
+    document.getElementById('photocopyGallery').addEventListener('change', (e) => {
+      appendPhotocopyFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    const form = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const photoSubmitBtnEl = document.getElementById('photocopyDirectSubmitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError('');
+
+      const front = document.getElementById('frontPhoto').files[0];
+      const back = document.getElementById('backPhoto').files[0];
+      const sup = document.getElementById('supportingPhoto').files[0];
+      const par = document.getElementById('parentsPhoto').files[0];
+      const svc = services.find((s) => s.id === selectedServiceId);
+      const isRel = Boolean(svc && svc.multiFamilyDocs);
+      const isPhoto = Boolean(svc && svc.isPhotocopy);
+      const isBirth = selectedServiceId === 'birth_registration';
+      const appName = isRel ? document.getElementById('applicantRelName').value.trim() : '';
+      const appCtz = isRel ? document.getElementById('applicantRelCtz').value.trim() : '';
+      const hasBirthText = isBirth && Boolean(
+        (document.querySelector('[data-extra-name="childFullNameNp"]')?.value || '').trim()
+        || (document.querySelector('[data-extra-name="childFullNameEn"]')?.value || '').trim()
+        || (document.querySelector('[data-extra-name="fatherFullNameNp"]')?.value || '').trim()
+        || (document.querySelector('[data-extra-name="motherFullNameNp"]')?.value || '').trim()
+      );
+
+      if (isPhoto) {
+        if (photocopyFiles.length === 0) {
+          showError('कृपया फोटोकपीको लागि कम्तीमा एउटा फोटो छान्नुहोस् ।');
+          return;
+        }
+      } else if (!front && !back && !sup && !par && familyEntries.length === 0 && !appName && !hasBirthText) {
+        showError(isBirth
+          ? 'कृपया कम्तीमा एउटा कागजातको फोटो अपलोड गर्नुहोस् वा बच्चा/बाबु-आमाको नाम भर्नुहोस् ।'
+          : 'कृपया कम्तीमा एउटा कागजातको फोटो अपलोड गर्नुहोस् वा विवरण भर्नुहोस् ।');
+        if (!isBirth) goToStep(2);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'पठाउँदैछ... (Uploading...)';
+      if (photoSubmitBtnEl) {
+        photoSubmitBtnEl.disabled = true;
+        photoSubmitBtnEl.textContent = '🖨️ पठाउँदैछ... (Sending to Printer...)';
+      }
+
+      try {
+        const extraInputs = {};
+        document.querySelectorAll('[data-extra-name]').forEach((el) => {
+          extraInputs[el.dataset.extraName] = el.value.trim();
+        });
+        if (lastPrefillId) extraInputs.prefillId = lastPrefillId;
+
+        const fd = new FormData();
+        if (isPhoto) {
+          for (const pf of photocopyFiles.slice(0, 15)) {
+            fd.append('photocopyFiles', pf);
+          }
+          extraInputs.copies = document.getElementById('photocopyCopies')?.value || '1';
+          extraInputs.layoutMode = document.getElementById('photocopyLayout')?.value || 'auto';
+          extraInputs.bwMode = Boolean(document.getElementById('photocopyBw')?.checked);
+        } else {
+          if (front) fd.append('frontPhoto', front);
+          if (back) fd.append('backPhoto', back);
+          if (sup) fd.append('supportingPhoto', sup);
+          const par = document.getElementById('parentsPhoto').files[0];
+          if (par) fd.append('parentsPhoto', par);
+        }
+
+        if (isRel) {
+          extraInputs.applicantName = appName;
+          extraInputs.applicantCitizenshipNo = appCtz;
+          const structuredMembers = [];
+          let fileIdx = 0;
+          for (const entry of familyEntries) {
+            let assignedIdx = null;
+            if (entry.file && fileIdx < 10) {
+              fd.append('familyDocs', entry.file);
+              assignedIdx = fileIdx++;
+            }
+            const relVal = entry.relation === '__OTHER__'
+              ? (entry.customRelation || '').trim()
+              : (entry.relation || '').trim();
+            structuredMembers.push({
+              name: (entry.name || '').trim(),
+              relation: relVal,
+              docNo: (entry.docNo || '').trim(),
+              isMinor: Boolean(entry.isMinor),
+              hasPhoto: assignedIdx !== null,
+              fileIndex: assignedIdx
+            });
+          }
+          extraInputs.familyMembersStructured = structuredMembers;
+        }
+
+        fd.append('serviceType', selectedServiceId);
+        fd.append('phone', document.getElementById('phone').value.trim());
+        fd.append('extraInputs', JSON.stringify(extraInputs));
+
+        const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Upload failed');
+
+        const svc = services.find((s) => s.id === selectedServiceId);
+        form.style.display = 'none';
+        document.getElementById('stepper').style.display = 'none';
+        document.getElementById('successView').style.display = 'block';
+        document.getElementById('doneServicePill').textContent = svc ? `${svc.icon} ${svc.titleNp}` : selectedServiceId;
+        document.getElementById('tokenBadge').textContent = 'Token #' + String(data.tokenNumber).padStart(3, '0');
+        document.getElementById('modeMsg').textContent = data.autoPrint
+          ? 'तपाईंको फाराम तयार भई कार्यालयको प्रिन्टरबाट सिधै प्रिन्ट हुँदैछ । कृपया काउन्टरमा पर्खनुहोस् ।'
+          : 'तपाईंको कागजात कार्यालयको कम्प्युटरमा पुगिसक्यो । कृपया काउन्टरमा आफ्नो टोकन नम्बर देखाउनुहोस् ।';
+
+        startUserPreviewPolling(data.id);
+      } catch (err) {
+        showError(err.message || 'अपलोड गर्न समस्या आयो । पुन: प्रयास गर्नुहोस् ।');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✓ पठाउनुहोस् (Submit)';
+        if (photoSubmitBtnEl) {
+          photoSubmitBtnEl.disabled = false;
+          photoSubmitBtnEl.textContent = '🖨️ सिधै प्रिन्ट पठाउनुहोस् (Print Now)';
+        }
+      }
+    });
+
+    let previewPollTimer = null;
+    let lastSubmittedId = null;
+
+    function scaleUserPreviewFrame() {
+      const stage = document.getElementById('userPreviewStage');
+      const frame = document.getElementById('userPreviewFrame');
+      if (!stage || !frame || stage.style.display === 'none') return;
+      const availW = stage.clientWidth || 320;
+      const scale = Math.min(1, availW / 820);
+      frame.style.transform = `scale(${scale})`;
+      stage.style.height = `${Math.round(1160 * scale)}px`;
+    }
+
+    window.addEventListener('resize', scaleUserPreviewFrame);
+
+    function showUserPreviewIframe(id) {
+      const statusEl = document.getElementById('userPreviewStatus');
+      const stage = document.getElementById('userPreviewStage');
+      const frame = document.getElementById('userPreviewFrame');
+      const fullBtn = document.getElementById('openFullPreviewBtn');
+      const previewUrl = `/api/submissions/${encodeURIComponent(id)}/preview?t=${Date.now()}`;
+      if (fullBtn) fullBtn.href = previewUrl;
+      if (statusEl) statusEl.style.display = 'none';
+      if (stage) stage.style.display = 'block';
+      if (frame) frame.src = previewUrl;
+      requestAnimationFrame(scaleUserPreviewFrame);
+    }
+
+    function startUserPreviewPolling(id) {
+      if (previewPollTimer) {
+        clearInterval(previewPollTimer);
+        previewPollTimer = null;
+      }
+      lastSubmittedId = id;
+      const box = document.getElementById('userPreviewBox');
+      const statusEl = document.getElementById('userPreviewStatus');
+      const stage = document.getElementById('userPreviewStage');
+      const fullBtn = document.getElementById('openFullPreviewBtn');
+      if (!box || !id) return;
+
+      box.style.display = 'block';
+      statusEl.style.display = 'block';
+      statusEl.style.background = '#eff6ff';
+      statusEl.style.color = '#1d4ed8';
+      statusEl.textContent = '⏳ तपाईंको फाराम तयार हुँदैछ... कृपया केहि सेकेन्ड पर्खनुहोस् ।';
+      stage.style.display = 'none';
+      if (fullBtn) fullBtn.href = `/api/submissions/${encodeURIComponent(id)}/preview`;
+
+      let attempts = 0;
+      const checkStatus = async () => {
+        attempts++;
+        try {
+          const r = await fetch(`/api/submissions/${encodeURIComponent(id)}`);
+          if (!r.ok) return;
+          const sub = await r.json();
+          if (sub.status === 'error') {
+            clearInterval(previewPollTimer);
+            previewPollTimer = null;
+            statusEl.style.background = '#fef2f2';
+            statusEl.style.color = '#b91c1c';
+            statusEl.textContent = '⚠️ फाराम तयार गर्न समस्या आयो । कृपया काउन्टरमा टोकन नम्बर देखाउनुहोस् ।';
+            return;
+          }
+          if (sub.status !== 'analyzing' && sub.formData) {
+            clearInterval(previewPollTimer);
+            previewPollTimer = null;
+            showUserPreviewIframe(id);
+          } else if (attempts >= 40) {
+            clearInterval(previewPollTimer);
+            previewPollTimer = null;
+            statusEl.textContent = 'काउन्टरमा कागजात जाँच हुँदैछ — हेर्नको लागि माथिको Refresh थिच्नुहोस् ।';
+          }
+        } catch {}
+      };
+
+      checkStatus();
+      previewPollTimer = setInterval(checkStatus, 1500);
+    }
+
+    document.getElementById('refreshUserPreviewBtn').addEventListener('click', () => {
+      if (lastSubmittedId) showUserPreviewIframe(lastSubmittedId);
+    });
+
+    function resetForm() {
+      if (previewPollTimer) {
+        clearInterval(previewPollTimer);
+        previewPollTimer = null;
+      }
+      lastSubmittedId = null;
+      const previewBox = document.getElementById('userPreviewBox');
+      if (previewBox) previewBox.style.display = 'none';
+      const previewFrame = document.getElementById('userPreviewFrame');
+      if (previewFrame) previewFrame.src = 'about:blank';
+      form.reset();
+      for (const id of ['front', 'back', 'supporting', 'parents']) {
+        document.getElementById(`${id}Preview`).style.display = 'none';
+        document.getElementById(`${id}Pill`).style.display = 'none';
+        document.getElementById(`${id}Box`).classList.remove('has-file');
+      }
+      familyEntries = [];
+      photocopyFiles = [];
+      lastPrefillId = null;
+      const prefillBanner = document.getElementById('aiPrefillBanner');
+      if (prefillBanner) prefillBanner.style.display = 'none';
+      document.getElementById('applicantRelName').value = '';
+      document.getElementById('applicantRelCtz').value = '';
+      renderFamilyDocsList();
+      renderPhotocopyList();
+      document.getElementById('frontStatus').textContent = 'क्यामेरा खोल्न वा फाइल छान्न यहाँ थिच्नुहोस् (Tap to Camera / Gallery)';
+      document.getElementById('backStatus').textContent = 'ऐच्छिक — अंग्रेजी नाम र ठेगानाको लागि राख्नुहोस्';
+      document.getElementById('successView').style.display = 'none';
+      document.getElementById('stepper').style.display = 'grid';
+      form.style.display = 'block';
+      goToStep(1);
+    }
+
+    loadServices();
+  </script>
+</body>
+</html>

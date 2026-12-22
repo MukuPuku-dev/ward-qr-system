@@ -1,0 +1,16 @@
+{
+  "name": "citizenship-qr-print",
+  "version": "1.0.0",
+  "description": "Office QR Citizenship Photo Upload, AI Form Filler & Direct Auto-Print System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "pdf-to-printer": "^5.6.0",
+    "qrcode": "^1.5.4",
+    "uuid": "^11.1.0"
+  }
+}
