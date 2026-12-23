@@ -1225,6 +1225,7 @@ function pushConfigToSifarisPanel(settingsOverride) {
         wardChairNameNp: s.wardChairNameNp,
         wardChairTitleNp: s.wardChairTitleNp,
         wardSignatories: s.wardSignatories,
+        frequentReceivers: getFrequentReceivers(s),
         todayBs: state.info?.todayBs || ''
       }
     }, '*');
@@ -1234,6 +1235,11 @@ function pushConfigToSifarisPanel(settingsOverride) {
 window.addEventListener('message', (event) => {
   if (event?.data?.type === 'WARD_SIFARIS_READY') {
     pushConfigToSifarisPanel();
+  } else if (event?.data?.type === 'WARD_SIFARIS_OPEN_RECEIVERS_SETTINGS') {
+    document.getElementById('openSettingsBtn')?.click();
+    setTimeout(() => {
+      document.getElementById('frequentReceiversSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
   }
 });
 
@@ -1717,6 +1723,89 @@ document.getElementById('addWardMemberBtn').addEventListener('click', () => {
   tbody.appendChild(createWardSignatoryRow({ role: 'member', nameNp: '', nameEn: '' }));
 });
 
+const DEFAULT_FREQUENT_RECEIVERS = [
+  { id: 'rec-1', post: '', office: 'जिल्ला प्रशासन कार्यालय', address: 'इनरुवा, सुनसरी' },
+  { id: 'rec-2', post: '', office: 'इनरुवा नगरपालिका, नगर कार्यपालिकाको कार्यालय', address: 'इनरुवा, सुनसरी' },
+  { id: 'rec-3', post: '', office: 'भूमिसुधार तथा मालपोत कार्यालय', address: 'इनरुवा, सुनसरी' }
+];
+
+function getFrequentReceivers(settings = {}) {
+  if (Array.isArray(settings.frequentReceivers)) {
+    return settings.frequentReceivers;
+  }
+  return DEFAULT_FREQUENT_RECEIVERS;
+}
+
+function createFrequentReceiverRow(rec = {}) {
+  const tr = document.createElement('tr');
+  tr.style.borderTop = '1px solid #e2e8f0';
+  tr.dataset.recId = rec.id || `rec-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+  const makeTdInput = (cls, val, placeholder) => {
+    const td = document.createElement('td');
+    td.style.padding = '5px 6px';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = cls;
+    inp.value = val || '';
+    inp.placeholder = placeholder;
+    inp.style.cssText = 'width:100%; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;';
+    td.appendChild(inp);
+    return td;
+  };
+
+  tr.appendChild(makeTdInput('fr-post', rec.post, 'e.g. प्रमुख जिल्ला अधिकारी'));
+  tr.appendChild(makeTdInput('fr-office', rec.office, 'कार्यालयको नाम'));
+  tr.appendChild(makeTdInput('fr-address', rec.address, 'इनरुवा, सुनसरी'));
+
+  const tdAct = document.createElement('td');
+  tdAct.style.cssText = 'padding:5px 4px; text-align:center;';
+  const rmBtn = document.createElement('button');
+  rmBtn.type = 'button';
+  rmBtn.textContent = '✕';
+  rmBtn.title = 'Delete Receiver';
+  rmBtn.style.cssText = 'border:none; background:#fee2e2; color:#dc2626; border-radius:6px; width:24px; height:24px; cursor:pointer; font-weight:800; font-size:0.75rem;';
+  rmBtn.onclick = () => tr.remove();
+  tdAct.appendChild(rmBtn);
+  tr.appendChild(tdAct);
+
+  return tr;
+}
+
+function renderFrequentReceiversTable(settings = {}) {
+  const tbody = document.getElementById('frequentReceiversBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  for (const rec of getFrequentReceivers(settings)) {
+    tbody.appendChild(createFrequentReceiverRow(rec));
+  }
+}
+
+function collectFrequentReceiversTable() {
+  const tbody = document.getElementById('frequentReceiversBody');
+  if (!tbody) return [];
+  const list = [];
+  for (const tr of tbody.querySelectorAll('tr')) {
+    const post = (tr.querySelector('.fr-post')?.value || '').trim();
+    const office = (tr.querySelector('.fr-office')?.value || '').trim();
+    const address = (tr.querySelector('.fr-address')?.value || '').trim();
+    if (!post && !office && !address) continue;
+    list.push({
+      id: tr.dataset.recId || `rec-${list.length + 1}`,
+      post,
+      office,
+      address
+    });
+  }
+  return list;
+}
+
+document.getElementById('addFrequentReceiverBtn')?.addEventListener('click', () => {
+  const tbody = document.getElementById('frequentReceiversBody');
+  if (!tbody) return;
+  tbody.appendChild(createFrequentReceiverRow({ post: '', office: '', address: 'इनरुवा, सुनसरी' }));
+});
+
 document.getElementById('openSettingsBtn').addEventListener('click', async () => {
   await loadInfo();
   const s = state.settings || {};
@@ -1739,6 +1828,7 @@ document.getElementById('openSettingsBtn').addEventListener('click', async () =>
     }
   }
   renderWardSignatoriesTable(s);
+  renderFrequentReceiversTable(s);
   syncProviderFields();
   settingsModal.style.display = 'flex';
 });
@@ -1761,6 +1851,7 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     payload.geminiModel = geminiCustomModelInput.value.trim() || 'gemini-2.5-flash';
   }
   payload.wardSignatories = collectWardSignatoriesTable();
+  payload.frequentReceivers = collectFrequentReceiversTable();
   const res = await fetch('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

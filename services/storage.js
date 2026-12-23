@@ -54,6 +54,26 @@ const DEFAULT_SETTINGS = {
       nameEn: 'Birendra Kumar Mehta'
     }
   ],
+  frequentReceivers: [
+    {
+      id: 'rec-1',
+      post: '',
+      office: 'जिल्ला प्रशासन कार्यालय',
+      address: 'इनरुवा, सुनसरी'
+    },
+    {
+      id: 'rec-2',
+      post: '',
+      office: 'इनरुवा नगरपालिका, नगर कार्यपालिकाको कार्यालय',
+      address: 'इनरुवा, सुनसरी'
+    },
+    {
+      id: 'rec-3',
+      post: '',
+      office: 'भूमिसुधार तथा मालपोत कार्यालय',
+      address: 'इनरुवा, सुनसरी'
+    }
+  ],
   defaultApplicationDateBs: '',
   publicBaseUrl: '',
   wifiName: '',
