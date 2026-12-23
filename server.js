@@ -119,7 +119,7 @@ app.use((req, res, next) => {
       || p.startsWith('/api/tunnel/')
       || (req.method === 'DELETE' && p.startsWith('/api/submissions/'));
     if (isAdminOnly && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Admin access required (Mukesh).' });
+      return res.status(403).json({ error: 'You do not have permission for this action.' });
     }
   }
   return next();

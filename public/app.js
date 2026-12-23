@@ -1874,7 +1874,7 @@ function applyUserRoleUi(user) {
   if (user) {
     const isAdmin = user.role === 'admin';
     if (pill) {
-      pill.textContent = isAdmin ? `👑 ${user.username} (Admin)` : `👤 ${user.username} (Staff)`;
+      pill.textContent = `👤 ${user.username}`;
       pill.style.display = 'inline-block';
     }
     if (logoutBtn) logoutBtn.style.display = 'inline-block';
