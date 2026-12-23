@@ -3,8 +3,11 @@ title Citizenship QR & AI Auto-Print System
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Ward 2 Digital QR System - Checking for Updates...
+echo   Ward 2 Digital QR System - Updating & Starting...
 echo ============================================================
+
+:: Stop any previous instance of this app already using port 3847 on THIS PC (prevents EADDRINUSE!)
+powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 3847 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }" >nul 2>nul
 
 if exist ".git" (
   where git >nul 2>nul

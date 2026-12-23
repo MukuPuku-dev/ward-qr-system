@@ -5,10 +5,33 @@ const { v4: uuidv4 } = require('uuid');
 
 const DEFAULT_FIREBASE_DB_URL = 'https://ward-qr-default-rtdb.asia-southeast1.firebasedatabase.app';
 const PERMANENT_PUBLIC_URL = 'https://ward-qr.web.app';
+const DELETE_AFTER_FIRST_PULL_MS = 60 * 1000; // Keep 60s after first PC pulls so ALL online staff PCs receive it, then auto-delete!
 
 const PC_ID = `${os.hostname()}-${process.pid}`;
+const SEEN_FILE = path.join(__dirname, '..', 'data', 'firebase-seen.json');
 let pollTimer = null;
 let isPolling = false;
+const seenIds = new Set();
+
+function loadSeenIds() {
+  try {
+    if (fs.existsSync(SEEN_FILE)) {
+      const arr = JSON.parse(fs.readFileSync(SEEN_FILE, 'utf8'));
+      if (Array.isArray(arr)) arr.forEach((id) => seenIds.add(id));
+    }
+  } catch {}
+}
+
+function markSeenId(fbId) {
+  seenIds.add(fbId);
+  try {
+    fs.mkdirSync(path.dirname(SEEN_FILE), { recursive: true });
+    const recent = Array.from(seenIds).slice(-500);
+    fs.writeFileSync(SEEN_FILE, JSON.stringify(recent, null, 2), 'utf8');
+  } catch {}
+}
+
+loadSeenIds();
 
 const syncState = {
   enabled: true,
@@ -76,21 +99,20 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
         const item = await fbFetchJson(`${base}/queue/${encodeURIComponent(fbId)}.json`);
         if (!item || typeof item !== 'object') continue;
 
-        // Skip if another staff PC claimed this item within the last 60 seconds
-        if (item.claimedBy && item.claimedBy !== PC_ID) {
-          const claimedAgeMs = Date.now() - (Number(item.claimedAt) || 0);
-          if (claimedAgeMs < 60000) continue;
+        // If already pulled by at least one PC > 60s ago, auto-delete from Firebase now!
+        if (item.firstPulledAt && (Date.now() - Number(item.firstPulledAt)) >= DELETE_AFTER_FIRST_PULL_MS) {
+          await fetch(`${base}/queue/${encodeURIComponent(fbId)}.json`, {
+            method: 'DELETE',
+            signal: AbortSignal.timeout(10000)
+          }).catch(() => {});
+          continue;
         }
 
-        // Atomic claim: write our PC_ID, pause briefly, verify we won the claim
-        await fbFetchJson(`${base}/queue/${encodeURIComponent(fbId)}.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ claimedBy: PC_ID, claimedAt: Date.now() })
-        });
-        await new Promise((r) => setTimeout(r, 250));
-        const verify = await fbFetchJson(`${base}/queue/${encodeURIComponent(fbId)}/claimedBy.json`);
-        if (verify !== PC_ID) continue;
+        // Skip if THIS PC already downloaded this submission
+        if (seenIds.has(fbId)) continue;
+
+        // Mark seen immediately on this PC so it can never be duplicated locally
+        markSeenId(fbId);
 
         // Save compressed photos locally to this PC's uploads/ folder
         const frontImagePath = saveDataUrlToUploads(item.frontPhoto, uploadsDir, 'front');
@@ -117,14 +139,18 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
           photocopyPaths
         });
 
-        // IMMEDIATELY DELETE citizen photos & personal data from Firebase once saved locally!
-        await fetch(`${base}/queue/${encodeURIComponent(fbId)}.json`, {
-          method: 'DELETE',
-          signal: AbortSignal.timeout(10000)
-        }).catch(() => {});
+        // Stamp firstPulledAt if not yet set — keeps item in Firebase for 60s so ALL online staff PCs receive it, then auto-deletes!
+        if (!item.firstPulledAt) {
+          await fetch(`${base}/queue/${encodeURIComponent(fbId)}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ firstPulledAt: Date.now(), firstPulledBy: os.hostname() }),
+            signal: AbortSignal.timeout(8000)
+          }).catch(() => {});
+        }
 
         // Write a tiny non-sensitive receipt (just Token #) so the citizen's phone shows their Token #
-        if (createdSub) {
+        if (createdSub && !item.firstPulledAt) {
           await fetch(`${base}/receipts/${encodeURIComponent(fbId)}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -142,7 +168,7 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
         syncState.lastSyncAt = new Date().toISOString();
         syncState.lastError = null;
         if (onStatusChange) onStatusChange(getFirebaseSyncStatus());
-        console.log(`[Firebase Sync] Pulled & deleted queue/${fbId} -> Local Token #${createdSub?.tokenNumber || '?'}`);
+        console.log(`[Firebase Sync] Pulled queue/${fbId} -> Local Token #${createdSub?.tokenNumber || '?'} (auto-deletes in 60s)`);
       } catch (itemErr) {
         console.warn(`[Firebase Sync] Item ${fbId} error:`, itemErr.message);
       }
