@@ -247,6 +247,75 @@
     .sync-pill.live { background: #dcfce7; color: #166534; }
     .sync-pill.wait { background: #fef3c7; color: #92400e; }
     .hidden { display: none !important; }
+
+    /* Guided Birth Registration Wizard */
+    .birth-box {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .birth-box-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .seg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .seg-btn {
+      padding: 9px 8px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+    }
+    .seg-btn.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.14);
+    }
+    .sub-parent-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .sub-parent-card h4 {
+      font-size: 0.82rem;
+      color: #0f172a;
+      margin-bottom: 7px;
+    }
+    .hint-note {
+      font-size: 0.74rem;
+      color: #475569;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 9px;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -629,6 +698,185 @@
       return box;
     }
 
+    function renderGuidedBirthWizard(slotsWrap, fieldsWrap) {
+      slotsWrap.innerHTML = '';
+      fieldsWrap.innerHTML = '';
+
+      // 1. Baby Details (Always First)
+      const babyBox = document.createElement('div');
+      babyBox.className = 'birth-box';
+      babyBox.innerHTML = `
+        <div class="birth-box-title">
+          <span>👶 १. बच्चाको विवरण (Baby Details)</span>
+          <span style="font-size:0.7rem;color:#dc2626;">* अनिवार्य</span>
+        </div>
+        <div class="fields">
+          <div class="field">
+            <label>बच्चाको पूरा नाम (English मा) *</label>
+            <input data-extra-name="childFullNameEn" placeholder="e.g. Aarav Mehta" />
+          </div>
+          <div class="field">
+            <label>बच्चाको पूरा नाम (नेपालीमा) *</label>
+            <input data-extra-name="childFullNameNp" placeholder="उदा: आरव मेहता" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>जन्म मिति (वि.सं. YYYY-MM-DD) *</label>
+              <input data-extra-name="childDobBs" placeholder="2083-05-12" />
+            </div>
+            <div class="field">
+              <label>लिङ्ग (Gender) *</label>
+              <select data-extra-name="childGender">
+                <option value="पुरूष">पुरूष (Boy)</option>
+                <option value="महिला">महिला (Girl)</option>
+                <option value="अन्य">अन्य (Other)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>सूचक को हुनुहुन्छ? (Informant)</label>
+            <select data-extra-name="informantRole">
+              <option value="बाबु">बाबु (Father)</option>
+              <option value="आमा">आमा (Mother)</option>
+              <option value="बाजे">बाजे (Grandfather)</option>
+            </select>
+          </div>
+        </div>
+        <div id="birthHospitalSlotMount" style="margin-top:10px;"></div>
+      `;
+      slotsWrap.appendChild(babyBox);
+      babyBox.querySelector('#birthHospitalSlotMount').appendChild(
+        createSingleSlot({
+          key: 'supportingPhoto',
+          title: '🏥 अस्पतालको जन्म कार्ड / खोप कार्ड (ऐच्छिक)',
+          hint: 'अस्पतालमा जन्मेको भए जन्म कार्डको फोटो राख्नुहोस्'
+        })
+      );
+
+      // 2. Parents Details (Smart Choice: Marriage Reg No. OR Citizenship Photo / Typing for CIMS)
+      const parentBox = document.createElement('div');
+      parentBox.className = 'birth-box';
+      parentBox.innerHTML = `
+        <div class="birth-box-title">
+          <span>👨‍👩‍👧 २. बाबु-आमाको विवरण (Parents Details)</span>
+        </div>
+        <div style="font-size:0.8rem;font-weight:700;color:#334155;margin-bottom:6px;">
+          के बाबु-आमाको अनलाइन विवाह दर्ता नं. छ?
+        </div>
+        <div class="seg-row">
+          <button type="button" class="seg-btn active" id="btnHasMarriageYes">✅ छ (विवाह दर्ता नं.)</button>
+          <button type="button" class="seg-btn" id="btnHasMarriageNo">❌ छैन (नागरिकताबाट)</button>
+        </div>
+
+        <div id="birthMarriagePanel">
+          <div class="hint-note">
+            अनलाइन विवाह दर्ता नं. राखेमा बाबु-आमाको विवरण स्वतः भरिन्छ — नागरिकता टाइप गर्नु पर्दैन ।
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label>बाबु-आमाको अनलाइन विवाह दर्ता नं. *</label>
+              <input data-extra-name="marriageRegNo" placeholder="उदा: 2081021500123" />
+            </div>
+            <div class="field">
+              <label>विवाह मिति (वि.सं. — ऐच्छिक)</label>
+              <input data-extra-name="marriageDateBs" placeholder="उदा: 2080-11-15" />
+            </div>
+          </div>
+          <div id="birthMarriagePhotoMount" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="birthNoMarriagePanel" class="hidden">
+          <div class="seg-row">
+            <button type="button" class="seg-btn active" id="btnCtzModePhoto">📷 नागरिकता फोटो (सजिलो)</button>
+            <button type="button" class="seg-btn" id="btnCtzModeType">⌨️ नं. र मिति टाइप (छिटो)</button>
+          </div>
+
+          <div id="birthCtzPhotoPanel">
+            <div class="hint-note">
+              बाबु र आमाको नागरिकताको स्पष्ट फोटो राख्नुहोस् — कार्यालयको प्रणालीले विवरण पढेर CIMS बाट प्रमाणित गर्छ ।
+            </div>
+            <div id="birthFatherPhotoMount"></div>
+            <div id="birthMotherPhotoMount"></div>
+          </div>
+
+          <div id="birthCtzTypePanel" class="hidden">
+            <div class="hint-note">
+              नागरिकता नं., जारी मिति (वि.सं.) र जारी जिल्ला टाइप गर्नुहोस् — CIMS बाट नाम र जन्म मिति स्वतः आउँछ ।
+            </div>
+            <div class="sub-parent-card">
+              <h4>👨 बाबुको नागरिकता (Father — CIMS)</h4>
+              <div class="fields">
+                <div class="field"><label>बाबुको ना.प्र.नं. (Citizenship No.)</label><input data-extra-name="fatherCtzNo" placeholder="उदा: 10-01-74-04512" /></div>
+                <div class="grid-2">
+                  <div class="field"><label>जारी मिति (BS YYYY-MM-DD)</label><input data-extra-name="fatherCtzIssueDateBs" placeholder="2074-03-22" /></div>
+                  <div class="field"><label>जारी जिल्ला</label><input data-extra-name="fatherCtzIssueDistrictNp" value="सुनसरी" placeholder="सुनसरी" /></div>
+                </div>
+              </div>
+            </div>
+            <div class="sub-parent-card">
+              <h4>👩 आमाको नागरिकता (Mother — CIMS)</h4>
+              <div class="fields">
+                <div class="field"><label>आमाको ना.प्र.नं. (Citizenship No.)</label><input data-extra-name="motherCtzNo" placeholder="उदा: 10-01-75-08821" /></div>
+                <div class="grid-2">
+                  <div class="field"><label>जारी मिति (BS YYYY-MM-DD)</label><input data-extra-name="motherCtzIssueDateBs" placeholder="2075-06-14" /></div>
+                  <div class="field"><label>जारी जिल्ला</label><input data-extra-name="motherCtzIssueDistrictNp" value="सुनसरी" placeholder="सुनसरी" /></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      slotsWrap.appendChild(parentBox);
+
+      parentBox.querySelector('#birthMarriagePhotoMount').appendChild(
+        createSingleSlot({
+          key: 'parentsPhoto',
+          title: '💍 विवाह दर्ता प्रमाण-पत्रको फोटो (ऐच्छिक)',
+          hint: 'प्रमाण-पत्रको फोटो भए राख्नुहोस् (अनिवार्य होइन)'
+        })
+      );
+      parentBox.querySelector('#birthFatherPhotoMount').appendChild(
+        createSingleSlot({
+          key: 'frontPhoto',
+          title: '१. बाबुको नागरिकताको फोटो (Father Citizenship)',
+          hint: 'अगाडि/पछाडि स्पष्ट फोटो खिच्नुहोस्'
+        })
+      );
+      parentBox.querySelector('#birthMotherPhotoMount').appendChild(
+        createSingleSlot({
+          key: 'backPhoto',
+          title: '२. आमाको नागरिकताको फोटो (Mother Citizenship)',
+          hint: 'अगाडि/पछाडि स्पष्ट फोटो खिच्नुहोस्'
+        })
+      );
+
+      const btnYes = parentBox.querySelector('#btnHasMarriageYes');
+      const btnNo = parentBox.querySelector('#btnHasMarriageNo');
+      const marPanel = parentBox.querySelector('#birthMarriagePanel');
+      const noMarPanel = parentBox.querySelector('#birthNoMarriagePanel');
+      const btnPhoto = parentBox.querySelector('#btnCtzModePhoto');
+      const btnType = parentBox.querySelector('#btnCtzModeType');
+      const photoPanel = parentBox.querySelector('#birthCtzPhotoPanel');
+      const typePanel = parentBox.querySelector('#birthCtzTypePanel');
+
+      btnYes.onclick = () => {
+        btnYes.classList.add('active'); btnNo.classList.remove('active');
+        marPanel.classList.remove('hidden'); noMarPanel.classList.add('hidden');
+      };
+      btnNo.onclick = () => {
+        btnNo.classList.add('active'); btnYes.classList.remove('active');
+        noMarPanel.classList.remove('hidden'); marPanel.classList.add('hidden');
+      };
+      btnPhoto.onclick = () => {
+        btnPhoto.classList.add('active'); btnType.classList.remove('active');
+        photoPanel.classList.remove('hidden'); typePanel.classList.add('hidden');
+      };
+      btnType.onclick = () => {
+        btnType.classList.add('active'); btnPhoto.classList.remove('active');
+        typePanel.classList.remove('hidden'); photoPanel.classList.add('hidden');
+      };
+    }
+
     function selectService(svc) {
       selectedService = svc;
       resetUploads();
@@ -636,43 +884,48 @@
       document.getElementById('selectedServiceTitle').textContent = `${svc.icon} ${svc.titleNp}`;
 
       const slotsWrap = document.getElementById('uploadSlotsContainer');
-      slotsWrap.innerHTML = '';
-      if (svc.multiPhotocopy) {
-        slotsWrap.appendChild(createMultiSlot('photocopyFiles', '🖨️ फोटोकपी गर्ने कागजातको फोटो (१–१० वटा)', 'सबै फोटो आफै सानो साइजमा कम्प्रेस भएर सिधै प्रिन्ट हुन्छ'));
-      } else {
-        for (const sl of svc.slots || []) {
-          slotsWrap.appendChild(createSingleSlot(sl));
-        }
-        if (svc.multiFamily) {
-          slotsWrap.appendChild(createMultiSlot('familyDocs', '👨‍👩‍👧‍👦 परिवारका अन्य सदस्यको कागजात (ऐच्छिक)', 'नागरिकता वा जन्म दर्ताको फोटो थप्नुहोस्'));
-        }
-      }
-
       const fieldsWrap = document.getElementById('extraFieldsContainer');
+      slotsWrap.innerHTML = '';
       fieldsWrap.innerHTML = '';
-      for (const f of svc.extraFields || []) {
-        const div = document.createElement('div');
-        div.className = 'field';
-        const lbl = document.createElement('label');
-        lbl.textContent = f.labelNp;
-        div.appendChild(lbl);
-        let el;
-        if (f.type === 'select') {
-          el = document.createElement('select');
-          for (const optVal of f.options || []) {
-            const o = document.createElement('option');
-            o.value = optVal;
-            o.textContent = optVal;
-            if (optVal === f.defaultValue) o.selected = true;
-            el.appendChild(o);
-          }
+
+      if (svc.id === 'birth_registration') {
+        renderGuidedBirthWizard(slotsWrap, fieldsWrap);
+      } else {
+        if (svc.multiPhotocopy) {
+          slotsWrap.appendChild(createMultiSlot('photocopyFiles', '🖨️ फोटोकपी गर्ने कागजातको फोटो (१–१० वटा)', 'सबै फोटो आफै सानो साइजमा कम्प्रेस भएर सिधै प्रिन्ट हुन्छ'));
         } else {
-          el = document.createElement('input');
-          el.placeholder = f.placeholder || '';
+          for (const sl of svc.slots || []) {
+            slotsWrap.appendChild(createSingleSlot(sl));
+          }
+          if (svc.multiFamily) {
+            slotsWrap.appendChild(createMultiSlot('familyDocs', '👨‍👩‍👧‍👦 परिवारका अन्य सदस्यको कागजात (ऐच्छिक)', 'नागरिकता वा जन्म दर्ताको फोटो थप्नुहोस्'));
+          }
         }
-        el.dataset.extraName = f.name;
-        div.appendChild(el);
-        fieldsWrap.appendChild(div);
+
+        for (const f of svc.extraFields || []) {
+          const div = document.createElement('div');
+          div.className = 'field';
+          const lbl = document.createElement('label');
+          lbl.textContent = f.labelNp;
+          div.appendChild(lbl);
+          let el;
+          if (f.type === 'select') {
+            el = document.createElement('select');
+            for (const optVal of f.options || []) {
+              const o = document.createElement('option');
+              o.value = optVal;
+              o.textContent = optVal;
+              if (optVal === f.defaultValue) o.selected = true;
+              el.appendChild(o);
+            }
+          } else {
+            el = document.createElement('input');
+            el.placeholder = f.placeholder || '';
+          }
+          el.dataset.extraName = f.name;
+          div.appendChild(el);
+          fieldsWrap.appendChild(div);
+        }
       }
 
       document.getElementById('step1').classList.add('hidden');

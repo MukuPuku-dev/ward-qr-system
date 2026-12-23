@@ -318,6 +318,8 @@ function buildBirthRegistrationData(raw = {}, userHints = {}, settings = {}, dem
   const childDob = splitBsDate(extra.childDobBs);
   const oldRegDate = splitBsDate(extra.oldRegDateBs);
   const marDate = splitBsDate(extra.marriageDateBs || raw.marriageDateBs);
+  const faCtzDt = splitBsDate(extra.fatherCtzIssueDateBs);
+  const moCtzDt = splitBsDate(extra.motherCtzIssueDateBs);
 
   const firstNameLoc = childNp.first || raw.firstNameLoc || '';
   const middleNameLoc = childNp.middle || raw.middleNameLoc || '';
@@ -407,11 +409,11 @@ function buildBirthRegistrationData(raw = {}, userHints = {}, settings = {}, dem
     fatherEducationNp: extra.fatherEducationNp || 'साक्षर',
     fatherReligionNp: extra.religionNp || raw.religionNp || demo.religionNp || 'हिन्दू',
     fatherCasteNp: raw.casteNp || demo.casteNp || 'कोइरी/कुशवाहा',
-    fatherCtzNo: raw.fatherCtzNo || '',
-    fatherCtzIssueYearLoc: raw.fatherCtzIssueYearLoc || '',
-    fatherCtzIssueMonthLoc: raw.fatherCtzIssueMonthLoc || '',
-    fatherCtzIssueDayLoc: raw.fatherCtzIssueDayLoc || '',
-    fatherCtzIssueDistrictNp: raw.fatherCtzIssueDistrictNp || settings.officeDistrictNp || 'सुनसरी',
+    fatherCtzNo: extra.fatherCtzNo || raw.fatherCtzNo || '',
+    fatherCtzIssueYearLoc: faCtzDt.y || raw.fatherCtzIssueYearLoc || '',
+    fatherCtzIssueMonthLoc: faCtzDt.m || raw.fatherCtzIssueMonthLoc || '',
+    fatherCtzIssueDayLoc: faCtzDt.d || raw.fatherCtzIssueDayLoc || '',
+    fatherCtzIssueDistrictNp: extra.fatherCtzIssueDistrictNp || raw.fatherCtzIssueDistrictNp || settings.officeDistrictNp || 'सुनसरी',
     // Mother (prioritize user-typed motherFullNameNp/En if citizenship wasn't available)
     motherFnameLoc: motherNp.first || raw.motherFnameLoc || '',
     motherMnameLoc: motherNp.first ? motherNp.middle : (raw.motherMnameLoc || ''),
@@ -425,11 +427,11 @@ function buildBirthRegistrationData(raw = {}, userHints = {}, settings = {}, dem
     motherEducationNp: extra.motherEducationNp || 'साक्षर',
     motherReligionNp: extra.religionNp || raw.religionNp || demo.religionNp || 'हिन्दू',
     motherCasteNp: raw.casteNp || demo.casteNp || 'कोइरी/कुशवाहा',
-    motherCtzNo: raw.motherCtzNo || '',
-    motherCtzIssueYearLoc: raw.motherCtzIssueYearLoc || '',
-    motherCtzIssueMonthLoc: raw.motherCtzIssueMonthLoc || '',
-    motherCtzIssueDayLoc: raw.motherCtzIssueDayLoc || '',
-    motherCtzIssueDistrictNp: raw.motherCtzIssueDistrictNp || settings.officeDistrictNp || 'सुनसरी',
+    motherCtzNo: extra.motherCtzNo || raw.motherCtzNo || '',
+    motherCtzIssueYearLoc: moCtzDt.y || raw.motherCtzIssueYearLoc || '',
+    motherCtzIssueMonthLoc: moCtzDt.m || raw.motherCtzIssueMonthLoc || '',
+    motherCtzIssueDayLoc: moCtzDt.d || raw.motherCtzIssueDayLoc || '',
+    motherCtzIssueDistrictNp: extra.motherCtzIssueDistrictNp || raw.motherCtzIssueDistrictNp || settings.officeDistrictNp || 'सुनसरी',
     // Parents' Marriage (Optional — populated if marriage cert uploaded or typed)
     marriageRegNo,
     marriageDateBs,
@@ -1455,8 +1457,23 @@ async function extractCitizenshipData({ frontImagePath, backImagePath, supportin
     };
   }
 
-  // Smart Skip-AI & Selective-AI for Relationship Verification (English & Nepali)
+  // Smart Skip-AI for Birth Registration when citizen typed Baby + Marriage Reg No. or Parent Ctz details with NO photos (0 AI cost!)
   const extra = userHints?.extraInputs || {};
+  if (isBirthReg && imagePaths.length === 0 && !forceAi) {
+    const hasTypedBirth = Boolean(
+      extra.childFullNameNp || extra.childFullNameEn || extra.marriageRegNo || extra.fatherCtzNo || extra.motherCtzNo
+    );
+    if (hasTypedBirth) {
+      const built = buildBirthRegistrationData({}, userHints, settings, false, false);
+      built.aiSkipped = true;
+      built.confidenceNotes = extra.marriageRegNo
+        ? `⚡ Direct Entry (0 AI Calls) — Online Marriage Reg No. ${extra.marriageRegNo} provided.`
+        : '⚡ Direct Entry (0 AI Calls) — Click "🔍 Verify CIMS" (or auto-CIMS) to populate Father/Mother names & DOBs.';
+      return built;
+    }
+  }
+
+  // Smart Skip-AI & Selective-AI for Relationship Verification (English & Nepali)
   const structuredMembers = Array.isArray(extra.familyMembersStructured) ? extra.familyMembersStructured : [];
   if (isRel && !forceAi) {
     const hasApplicantPhoto = Boolean((frontImagePath && fs.existsSync(frontImagePath)) || (backImagePath && fs.existsSync(backImagePath)));

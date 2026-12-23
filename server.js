@@ -622,6 +622,22 @@ async function processSubmission(id, opts = {}) {
                   dobBs: n.dobBsRaw,
                   fatherNameNe: n.fatherNameNe
                 };
+                // Fill ONLY blank parent/spouse fields from CIMS (never overwrite AI or user-typed values!)
+                if (!formData[`${prefix}FnameLoc`] && n.firstNameLoc) {
+                  formData[`${prefix}FnameLoc`] = n.firstNameLoc;
+                  formData[`${prefix}MnameLoc`] = n.middleNameLoc || '';
+                  formData[`${prefix}LnameLoc`] = n.lastNameLoc || '';
+                }
+                if (!formData[`${prefix}FnameEng`] && n.firstNameEng) {
+                  formData[`${prefix}FnameEng`] = n.firstNameEng;
+                  formData[`${prefix}MnameEng`] = n.middleNameEng || '';
+                  formData[`${prefix}LnameEng`] = n.lastNameEng || '';
+                }
+                if (!formData[`${prefix}DobYearLoc`] && n.dobYearLoc) {
+                  formData[`${prefix}DobYearLoc`] = n.dobYearLoc;
+                  formData[`${prefix}DobMonthLoc`] = n.dobMonthLoc || '';
+                  formData[`${prefix}DobDayLoc`] = n.dobDayLoc || '';
+                }
                 cimsNotes.push(`${label}: ${n.fullNameNe || n.fullNameEn}`);
               } else {
                 cimsCheck[prefix] = { verified: false };
@@ -1107,6 +1123,24 @@ app.post('/api/submissions/:id/cims-verify', async (req, res) => {
         results[key] = r;
         if (r.ok && r.normalized) {
           const n = r.normalized;
+          // Fill ONLY blank parent/spouse fields from CIMS (never overwrite existing AI/staff values)
+          if (['father', 'mother', 'husband', 'wife', 'head'].includes(key)) {
+            if (!fd[`${key}FnameLoc`] && n.firstNameLoc) {
+              fd[`${key}FnameLoc`] = n.firstNameLoc;
+              fd[`${key}MnameLoc`] = n.middleNameLoc || '';
+              fd[`${key}LnameLoc`] = n.lastNameLoc || '';
+            }
+            if (!fd[`${key}FnameEng`] && n.firstNameEng) {
+              fd[`${key}FnameEng`] = n.firstNameEng;
+              fd[`${key}MnameEng`] = n.middleNameEng || '';
+              fd[`${key}LnameEng`] = n.lastNameEng || '';
+            }
+            if (!fd[`${key}DobYearLoc`] && n.dobYearLoc) {
+              fd[`${key}DobYearLoc`] = n.dobYearLoc;
+              fd[`${key}DobMonthLoc`] = n.dobMonthLoc || '';
+              fd[`${key}DobDayLoc`] = n.dobDayLoc || '';
+            }
+          }
           verifiedParts.push(`${label}: ${n.fullNameNe || n.fullNameEn}${n.dobBsRaw ? ` (DOB: ${n.dobBsRaw})` : ''}`);
         } else {
           missedParts.push(label);
