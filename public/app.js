@@ -1204,7 +1204,71 @@ function syncSignatoryQuickSelect(settings = {}) {
   sel.appendChild(manageOpt);
 
   if (matchedId) sel.value = matchedId;
+  pushConfigToSifarisPanel(settings);
 }
+
+// ======================================================
+// TWO-PART WORKSPACE SWITCHER: Vital Registration | Sifaris
+// ======================================================
+function pushConfigToSifarisPanel(settingsOverride) {
+  const frame = document.getElementById('sifarisPanelFrame');
+  if (!frame || !frame.contentWindow || !frame.getAttribute('src')) return;
+  const s = settingsOverride || state.settings || {};
+  try {
+    frame.contentWindow.postMessage({
+      type: 'WARD_SIFARIS_CONFIG',
+      payload: {
+        municipalityNameNp: s.municipalityNameNp,
+        officeDistrictNp: s.officeDistrictNp,
+        provinceNameNp: s.provinceNameNp,
+        wardNoNp: s.wardNoNp,
+        wardChairNameNp: s.wardChairNameNp,
+        wardChairTitleNp: s.wardChairTitleNp,
+        wardSignatories: s.wardSignatories,
+        todayBs: state.info?.todayBs || ''
+      }
+    }, '*');
+  } catch {}
+}
+
+window.addEventListener('message', (event) => {
+  if (event?.data?.type === 'WARD_SIFARIS_READY') {
+    pushConfigToSifarisPanel();
+  }
+});
+
+function switchMainPanel(panelName) {
+  const vitalEl = document.getElementById('vitalWorkspace');
+  const sifarisEl = document.getElementById('sifarisWorkspace');
+  const navVitalBtn = document.getElementById('navVitalBtn');
+  const navSifarisBtn = document.getElementById('navSifarisBtn');
+  const isSifaris = panelName === 'sifaris';
+
+  if (vitalEl) vitalEl.style.display = isSifaris ? 'none' : '';
+  if (sifarisEl) sifarisEl.style.display = isSifaris ? 'flex' : 'none';
+  if (navVitalBtn) navVitalBtn.classList.toggle('active', !isSifaris);
+  if (navSifarisBtn) navSifarisBtn.classList.toggle('active', isSifaris);
+
+  if (isSifaris) {
+    const frame = document.getElementById('sifarisPanelFrame');
+    if (frame && !frame.getAttribute('src')) {
+      frame.setAttribute('src', frame.getAttribute('data-src'));
+    } else {
+      pushConfigToSifarisPanel();
+    }
+  }
+  try {
+    sessionStorage.setItem('wardDeskActivePanel', isSifaris ? 'sifaris' : 'vital');
+  } catch {}
+}
+
+document.getElementById('navVitalBtn')?.addEventListener('click', () => switchMainPanel('vital'));
+document.getElementById('navSifarisBtn')?.addEventListener('click', () => switchMainPanel('sifaris'));
+try {
+  if (sessionStorage.getItem('wardDeskActivePanel') === 'sifaris') {
+    switchMainPanel('sifaris');
+  }
+} catch {}
 
 document.getElementById('signatoryQuickSelect').addEventListener('change', async (e) => {
   const val = e.target.value;

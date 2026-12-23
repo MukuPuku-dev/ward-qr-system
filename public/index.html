@@ -11,9 +11,14 @@
     <div class="brand">
       <div class="brand-icon">QR</div>
       <div>
-        <h1>Citizenship QR & AI Auto-Print</h1>
+        <h1>Ward 2 Office Desk</h1>
         <div class="brand-sub" id="serverUrlLabel">Connecting...</div>
       </div>
+    </div>
+
+    <div class="workspace-nav" role="tablist" aria-label="Main Modules">
+      <button type="button" class="workspace-nav-btn active" id="navVitalBtn" data-panel="vital" title="Vital Registration (DONIDCR) & QR Queue">🏛️ Vital Registration</button>
+      <button type="button" class="workspace-nav-btn" id="navSifarisBtn" data-panel="sifaris" title="Sifaris Panel (All Sifaris formats without letterhead)">📝 Sifaris</button>
     </div>
 
     <div class="mode-switch-wrap" title="Choose whether to review AI-filled forms before printing or print automatically">
@@ -44,7 +49,7 @@
     </div>
   </header>
 
-  <main class="layout">
+  <main class="layout" id="vitalWorkspace">
     <!-- Left Queue Panel -->
     <aside class="queue-panel">
       <div class="queue-header">
@@ -1073,6 +1078,16 @@
       </form>
     </div>
   </div>
+
+  <!-- Separate Sifaris Panel (Letterhead & Chalani Omitted) -->
+  <section id="sifarisWorkspace" class="sifaris-workspace" style="display:none;">
+    <iframe
+      id="sifarisPanelFrame"
+      title="Sifaris Panel"
+      class="sifaris-frame"
+      data-src="/sifaris-panel/index.html?embed=sifaris&noLetterhead=1"
+    ></iframe>
+  </section>
 
   <!-- Toast -->
   <div id="toast" class="toast"></div>
