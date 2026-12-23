@@ -240,6 +240,29 @@
                     </div>
                   </div>
 
+                  <details id="birthMarriageDetails" class="birth-optional">
+                    <summary>💍 Parents' Marriage Details (बाबु-आमाको विवाह दर्ता — भएमा मात्र)</summary>
+                    <div class="birth-card-grid" style="margin-top:8px;">
+                      <div class="field" style="grid-column: span 2;">
+                        <label>विवाह दर्ता नं. (Marriage Reg No.)</label>
+                        <div style="display:flex; gap:6px;">
+                          <input name="marriageRegNo" placeholder="e.g. 2053110103808-2052111303433-4" style="flex:1;" />
+                          <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:0.75rem; white-space:nowrap;" onclick="document.getElementById('cimsVerifyBtn').click()" title="Pull Father, Mother & Grandfather from DONIDCR using Marriage Reg No.">⚡ Fetch Parents</button>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label>विवाह मिति (Marriage BS: YYYY / MM / DD)</label>
+                        <div class="date-triplet">
+                          <input name="marriageYearLoc" placeholder="2080" maxlength="4" />
+                          <span>-</span>
+                          <input name="marriageMonthLoc" placeholder="11" maxlength="2" />
+                          <span>-</span>
+                          <input name="marriageDayLoc" placeholder="15" maxlength="2" />
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
                   <div class="birth-card">
                     <div class="birth-card-head">
                       <span>👨 2. Father Details (बाबुको विवरण)</span>
@@ -325,23 +348,6 @@
                       <div class="field"><label>बाजे थर (NP)</label><input name="gfatherLnameLoc" /></div>
                       <div class="field"><label>Grandfather First (EN)</label><input name="gfatherFnameEng" /></div>
                       <div class="field"><label>Grandfather Last (EN)</label><input name="gfatherLnameEng" /></div>
-                    </div>
-                  </details>
-
-                  <details id="birthMarriageDetails" class="birth-optional">
-                    <summary>💍 Parents' Marriage Details (बाबु-आमाको विवाह दर्ता — भएमा मात्र)</summary>
-                    <div class="birth-card-grid" style="margin-top:8px;">
-                      <div class="field"><label>विवाह दर्ता नं. (Marriage Reg No.)</label><input name="marriageRegNo" placeholder="e.g. 2081021500123" /></div>
-                      <div class="field">
-                        <label>विवाह मिति (Marriage BS: YYYY / MM / DD)</label>
-                        <div class="date-triplet">
-                          <input name="marriageYearLoc" placeholder="2080" maxlength="4" />
-                          <span>-</span>
-                          <input name="marriageMonthLoc" placeholder="11" maxlength="2" />
-                          <span>-</span>
-                          <input name="marriageDayLoc" placeholder="15" maxlength="2" />
-                        </div>
-                      </div>
                     </div>
                   </details>
 
