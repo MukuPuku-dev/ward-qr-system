@@ -301,6 +301,8 @@ function renderDetail(sub) {
     if (!effectiveFd.genderNp) effectiveFd.genderNp = effectiveFd.childGender || 'पुरूष';
     if (!effectiveFd.informantRole) effectiveFd.informantRole = 'बाबु';
     if (!effectiveFd.birthSiteNp) effectiveFd.birthSiteNp = 'अस्पताल';
+    if (!effectiveFd.birthHelperNp) effectiveFd.birthHelperNp = 'डाक्टर';
+    if (!effectiveFd.birthProcessNp) effectiveFd.birthProcessNp = 'सामान्य';
   }
 
   for (const input of form.querySelectorAll('input[name], select[name], textarea[name]')) {
@@ -672,6 +674,11 @@ function applyServiceVisibility(svcId) {
     const el = document.getElementById(id);
     if (el) el.style.display = show ? displayVal : 'none';
   };
+
+  const isVitalOrPhoto = isBirth || isMarriage || isMigration || isPhotocopy;
+  document.querySelectorAll('.sifaris-dispatch-field').forEach((el) => {
+    el.style.display = isVitalOrPhoto ? 'none' : '';
+  });
 
   setShow('autofillDonidcrBtn', isBirth);
   setShow('directPostBirthBtn', isBirth);

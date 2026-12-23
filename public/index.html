@@ -140,15 +140,15 @@
                   <label>Document / Service Type (सेवा प्रकार)</label>
                   <select name="serviceType" id="editServiceType"></select>
                 </div>
-                <div class="field">
+                <div class="field sifaris-dispatch-field">
                   <label>प. सं. (Fiscal Year)</label>
                   <input name="fiscalYearNp" placeholder="२०८३/०८४" />
                 </div>
-                <div class="field">
+                <div class="field sifaris-dispatch-field">
                   <label>च. नं. (Dispatch No.)</label>
                   <input name="dispatchNoNp" placeholder="चलानी नं." />
                 </div>
-                <div class="field span-2">
+                <div class="field span-2 sifaris-dispatch-field">
                   <label>मिति (Application Date BS — सम्पादन गर्न मिल्ने)</label>
                   <div style="display:flex; gap:6px;">
                     <input name="applicationDateBs" id="topApplicationDateBs" placeholder="2083/08/29" style="flex:1;" />
@@ -204,13 +204,34 @@
                       <div class="field">
                         <label>जन्म स्थान (Birth Site)</label>
                         <select name="birthSiteNp">
-                          <option value="अस्पताल">अस्पताल (Hospital)</option>
-                          <option value="घर">घर (Home)</option>
-                          <option value="स्वास्थ्य संस्था">स्वास्थ्य संस्था (Health Post)</option>
-                          <option value="अन्य">अन्य (Other)</option>
+                          <option value="अस्पताल">अस्पताल</option>
+                          <option value="घर">घर</option>
+                          <option value="स्वास्थ्य संस्था">स्वास्थ्य संस्था</option>
+                          <option value="अन्य">अन्य</option>
                         </select>
                       </div>
-                      <div class="field"><label>जन्म मद्दतदाता (Helper)</label><input name="birthHelperNp" placeholder="डाक्टर" /></div>
+                      <div class="field">
+                        <label>जन्म मद्दतदाता (Birth Helper)</label>
+                        <select name="birthHelperNp">
+                          <option value="डाक्टर">डाक्टर</option>
+                          <option value="नर्स">नर्स</option>
+                          <option value="परम्परागत सुडिनी">परम्परागत सुडिनी</option>
+                          <option value="तालिम प्राप्त सुडिनी">तालिम प्राप्त सुडिनी</option>
+                          <option value="परिवार सदस्य">परिवार सदस्य</option>
+                          <option value="स्वास्थ्य कर्मी">स्वास्थ्य कर्मी</option>
+                          <option value="अन्य">अन्य</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label>जन्म प्रक्रिया (Birth Process)</label>
+                        <select name="birthProcessNp">
+                          <option value="सामान्य">सामान्य</option>
+                          <option value="औजार">औजार</option>
+                          <option value="शल्यक्रिया">शल्यक्रिया</option>
+                          <option value="भ्याकुम">भ्याकुम</option>
+                          <option value="फर्सेप">फर्सेप</option>
+                        </select>
+                      </div>
                       <div class="field"><label>जात/जाति (Caste NP)</label><input name="casteNp" placeholder="Auto from surname" /></div>
 
                       <div class="field"><label>अस्पतालको नाम (Nepali)</label><input name="hospitalNameLoc" placeholder="उदा: इनरुवा अस्पताल" /></div>
