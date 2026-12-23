@@ -5,7 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 
 const DEFAULT_FIREBASE_DB_URL = 'https://ward-qr-default-rtdb.asia-southeast1.firebasedatabase.app';
 const PERMANENT_PUBLIC_URL = 'https://ward-qr.web.app';
-const DELETE_AFTER_FIRST_PULL_MS = 60 * 1000; // Keep 60s after first PC pulls so ALL online staff PCs receive it, then auto-delete!
+const RETENTION_MS = 24 * 60 * 60 * 1000; // Keep in Firebase for 24 hours so any staff PC that boots later still syncs, then auto-delete!
 
 const PC_ID = `${os.hostname()}-${process.pid}`;
 const SEEN_FILE = path.join(__dirname, '..', 'data', 'firebase-seen.json');
@@ -99,8 +99,9 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
         const item = await fbFetchJson(`${base}/queue/${encodeURIComponent(fbId)}.json`);
         if (!item || typeof item !== 'object') continue;
 
-        // If already pulled by at least one PC > 60s ago, auto-delete from Firebase now!
-        if (item.firstPulledAt && (Date.now() - Number(item.firstPulledAt)) >= DELETE_AFTER_FIRST_PULL_MS) {
+        // Auto-delete from Firebase once older than 24 hours (only after at least one PC has pulled it)
+        const baseTs = Number(item.firstPulledAt) || (item.createdAt ? Date.parse(item.createdAt) : 0);
+        if (item.firstPulledAt && baseTs && (Date.now() - baseTs) >= RETENTION_MS) {
           await fetch(`${base}/queue/${encodeURIComponent(fbId)}.json`, {
             method: 'DELETE',
             signal: AbortSignal.timeout(10000)
@@ -168,7 +169,7 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
         syncState.lastSyncAt = new Date().toISOString();
         syncState.lastError = null;
         if (onStatusChange) onStatusChange(getFirebaseSyncStatus());
-        console.log(`[Firebase Sync] Pulled queue/${fbId} -> Local Token #${createdSub?.tokenNumber || '?'} (auto-deletes in 60s)`);
+        console.log(`[Firebase Sync] Pulled queue/${fbId} -> Local Token #${createdSub?.tokenNumber || '?'} (auto-deletes after 24h)`);
       } catch (itemErr) {
         console.warn(`[Firebase Sync] Item ${fbId} error:`, itemErr.message);
       }
@@ -190,7 +191,7 @@ async function cleanupOldReceipts(dbUrl) {
   try {
     const receipts = await fbFetchJson(`${base}/receipts.json`);
     if (!receipts || typeof receipts !== 'object') return;
-    const cutoff = Date.now() - 12 * 60 * 60 * 1000;
+    const cutoff = Date.now() - RETENTION_MS;
     for (const [k, v] of Object.entries(receipts)) {
       const ts = v?.updatedAt ? Date.parse(v.updatedAt) : 0;
       if (!ts || ts < cutoff) {
