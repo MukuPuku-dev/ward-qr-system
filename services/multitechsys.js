@@ -72,6 +72,8 @@ function wrapMtsPrintDocument(bodyHtml, title = 'Official Chalani Print') {
   <style>
     body { background: #fff; margin: 0; padding: 12px; color: #000; }
     .print-sheet { max-width: 210mm; margin: 0 auto; background: #fff; }
+    .print-content-main table { border-collapse: collapse !important; width: 100% !important; border: 1px solid #000 !important; }
+    .print-content-main th, .print-content-main td { border: 1px solid #000 !important; padding: 4px 6px !important; }
     .no-print-bar {
       position: sticky; top: 0; z-index: 100; background: #0f172a; color: #fff;
       padding: 8px 14px; display: flex; align-items: center; justify-content: space-between;
@@ -81,9 +83,13 @@ function wrapMtsPrintDocument(bodyHtml, title = 'Official Chalani Print') {
       background: #16a34a; color: #fff; border: none; padding: 6px 14px;
       border-radius: 6px; font-weight: 700; cursor: pointer;
     }
+    @media screen {
+      .print.print-min-A4 { zoom: 0.78; }
+    }
     @media print {
       .no-print-bar { display: none !important; }
       body { padding: 0; }
+      .print.print-min-A4 { zoom: 1; }
     }
   </style>
 </head>

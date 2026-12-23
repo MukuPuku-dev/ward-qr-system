@@ -1,7 +1,7 @@
 {
   "files": {
     "main.css": "/sifaris-panel/static/css/main.00188c93.css",
-    "main.js": "/sifaris-panel/static/js/main.3d226145.js",
+    "main.js": "/sifaris-panel/static/js/main.6d52617b.js",
     "static/js/206.3ac3c6e4.chunk.js": "/sifaris-panel/static/js/206.3ac3c6e4.chunk.js",
     "static/media/nepal_logo.jpg": "/sifaris-panel/static/media/nepal_logo.134898699180570427e3.jpg",
     "index.html": "/sifaris-panel/index.html",
@@ -9,6 +9,6 @@
   },
   "entrypoints": [
     "static/css/main.00188c93.css",
-    "static/js/main.3d226145.js"
+    "static/js/main.6d52617b.js"
   ]
 }
