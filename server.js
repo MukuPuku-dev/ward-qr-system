@@ -54,6 +54,10 @@ const {
   setSessionCookie,
   clearSessionCookie
 } = require('./services/auth');
+const {
+  previewMtsChalani,
+  submitMtsChalani
+} = require('./services/multitechsys');
 
 ensureDirs();
 
@@ -415,7 +419,7 @@ app.get('/api/info', async (req, res) => {
     const isAdmin = !hasUsers() || req.user?.role === 'admin';
     const safeSettings = isAdmin
       ? settings
-      : { ...settings, geminiApiKey: '', openaiApiKey: '', donidcrPassword: '' };
+      : { ...settings, geminiApiKey: '', openaiApiKey: '', donidcrPassword: '', mtsPassword: '' };
 
     const tBs = todayBsApprox();
     res.json({
@@ -1507,6 +1511,33 @@ app.post('/api/submissions/:id/autofill-donidcr', async (req, res) => {
     res.json({ ok: true, ...result, submission: toPublicSubmission(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// MultiTechSys NPS (Official Municipality Online Chalani) APIs
+app.get('/api/multitechsys/status', (req, res) => {
+  const s = getSettings();
+  res.json({
+    configured: Boolean(s.mtsUsername && s.mtsPassword),
+    username: s.mtsUsername || ''
+  });
+});
+
+app.post('/api/multitechsys/preview', async (req, res) => {
+  try {
+    const result = await previewMtsChalani(getSettings(), req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/multitechsys/submit', async (req, res) => {
+  try {
+    const result = await submitMtsChalani(getSettings(), req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

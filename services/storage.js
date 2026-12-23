@@ -60,6 +60,8 @@ const DEFAULT_SETTINGS = {
   wifiPassword: '',
   donidcrUsername: '',
   donidcrPassword: '',
+  mtsUsername: '',
+  mtsPassword: '',
   port: 3847
 };
 

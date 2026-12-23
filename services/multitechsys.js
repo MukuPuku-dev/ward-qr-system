@@ -1,0 +1,351 @@
+/**
+ * MultiTechSys NPS (Inaruwa Municipality Official CMS) Online Chalani Service
+ * Handles authenticated session login, CSRF token management, official letterhead
+ * A4 preview, and direct Chalani (Dispatch) registration & printing.
+ */
+
+const MTS_ORIGIN = 'https://multitechsys.com.np';
+const MTS_BASE = `${MTS_ORIGIN}/nps`;
+
+let cachedSession = {
+  username: '',
+  cookie: '',
+  loggedInAt: 0
+};
+
+function extractCookies(response, existingCookie = '') {
+  const jar = {};
+  if (existingCookie) {
+    for (const part of existingCookie.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx > 0) {
+        jar[part.slice(0, idx).trim()] = part.slice(idx + 1).trim();
+      }
+    }
+  }
+  const setCookies = typeof response.headers.getSetCookie === 'function'
+    ? response.headers.getSetCookie()
+    : [response.headers.get('set-cookie')].filter(Boolean);
+  for (const sc of setCookies) {
+    const first = String(sc || '').split(';')[0];
+    const idx = first.indexOf('=');
+    if (idx > 0) {
+      jar[first.slice(0, idx).trim()] = first.slice(idx + 1).trim();
+    }
+  }
+  return Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+}
+
+function extractCsrf(html) {
+  const m = String(html || '').match(/const\s+token\s*=\s*"([^"]+)"/)
+    || String(html || '').match(/name="_csrf"\s+value="([^"]+)"/i);
+  return m ? m[1] : '';
+}
+
+function isLoginHtml(html, url = '') {
+  return String(url).includes('/superuser/login')
+    || /id="formLogin"/i.test(String(html || ''))
+    || /Central Monitoring System Login/i.test(String(html || ''));
+}
+
+function absolutizeMtsUrls(html) {
+  if (!html) return '';
+  return String(html)
+    .replace(/url\((['"]?)\/nps\//gi, `url($1${MTS_ORIGIN}/nps/`)
+    .replace(/(src|href)=(['"])\/nps\//gi, `$1=$2${MTS_ORIGIN}/nps/`);
+}
+
+function wrapMtsPrintDocument(bodyHtml, title = 'Official Chalani Print') {
+  const cleanBody = absolutizeMtsUrls(bodyHtml);
+  if (/<html[\s>]/i.test(cleanBody)) {
+    return cleanBody;
+  }
+  return `<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.3.1/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="${MTS_BASE}/resources/mdbootstrap/css/mdb.min.css?v=v26.11.2" />
+  <link rel="stylesheet" href="${MTS_BASE}/resources/mdbootstrap/css/_print.css?v=v26.11.2" />
+  <link rel="stylesheet" href="${MTS_BASE}/resources/dist/css/recommendation.css?v=v26.11.2" />
+  <style>
+    body { background: #fff; margin: 0; padding: 12px; color: #000; }
+    .print-sheet { max-width: 210mm; margin: 0 auto; background: #fff; }
+    .no-print-bar {
+      position: sticky; top: 0; z-index: 100; background: #0f172a; color: #fff;
+      padding: 8px 14px; display: flex; align-items: center; justify-content: space-between;
+      margin: -12px -12px 14px -12px; font-family: system-ui, sans-serif;
+    }
+    .no-print-bar button {
+      background: #16a34a; color: #fff; border: none; padding: 6px 14px;
+      border-radius: 6px; font-weight: 700; cursor: pointer;
+    }
+    @media print {
+      .no-print-bar { display: none !important; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <span>🏛️ ${title}</span>
+    <button onclick="window.print()">🖨️ Print Official Letter</button>
+  </div>
+  <div class="print print-min-A4">
+    <div class="print-sheet mx-auto">
+      ${cleanBody}
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+async function loginMts(username, password) {
+  if (!username || !password) {
+    throw new Error('MultiTechSys username and password are not configured. Please set them in Settings.');
+  }
+  const loginUrl = `${MTS_BASE}/superuser/login`;
+  const rGet = await fetch(loginUrl, { redirect: 'manual' });
+  let cookie = extractCookies(rGet);
+  const loginHtml = await rGet.text();
+  const csrf = extractCsrf(loginHtml);
+  if (!csrf) {
+    throw new Error('Could not read CSRF token from MultiTechSys login page.');
+  }
+
+  const formBody = new URLSearchParams({
+    _csrf: csrf,
+    username: username.trim(),
+    password: password
+  });
+  const rPost = await fetch(loginUrl, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Cookie': cookie,
+      'Referer': loginUrl
+    },
+    body: formBody.toString()
+  });
+  cookie = extractCookies(rPost, cookie);
+  const loc = rPost.headers.get('location') || '';
+  if (rPost.status !== 302 || loc.includes('login') || loc.includes('error')) {
+    throw new Error('MultiTechSys login failed. Please check username & password in Settings.');
+  }
+
+  cachedSession = {
+    username: username.trim(),
+    cookie,
+    loggedInAt: Date.now()
+  };
+  return cookie;
+}
+
+async function getAuthenticatedCreatePage(settings, forceRelogin = false) {
+  const username = (settings?.mtsUsername || '').trim();
+  const password = settings?.mtsPassword || '';
+  let cookie = (!forceRelogin && cachedSession.username === username && cachedSession.cookie)
+    ? cachedSession.cookie
+    : await loginMts(username, password);
+
+  const createUrl = `${MTS_BASE}/superuser/dispatch/create`;
+  let res = await fetch(createUrl, {
+    redirect: 'manual',
+    headers: { 'Cookie': cookie }
+  });
+  cookie = extractCookies(res, cookie);
+
+  if (res.status === 302 || res.status === 401 || res.status === 403) {
+    if (forceRelogin) {
+      throw new Error('MultiTechSys session expired and re-login failed.');
+    }
+    return getAuthenticatedCreatePage(settings, true);
+  }
+
+  const html = await res.text();
+  if (isLoginHtml(html, res.url)) {
+    if (forceRelogin) {
+      throw new Error('MultiTechSys redirected to login after authentication.');
+    }
+    return getAuthenticatedCreatePage(settings, true);
+  }
+
+  const csrf = extractCsrf(html);
+  const defaultLetterNo = (html.match(/id="noOfLetter"[^>]*value="([^"]*)"/)?.[1] || '२०८३/८४').trim();
+  cachedSession.cookie = cookie;
+  return { cookie, csrf, defaultLetterNo };
+}
+
+function buildDispatchFormData(payload, csrf, defaultLetterNo) {
+  const fd = new FormData();
+  const isFree = payload.isFree !== false && !payload.receiptNumber;
+  fd.append('_csrf', csrf);
+  fd.append('saveAndPrint', payload.saveAndPrint ? '1' : '0');
+  fd.append('id', '');
+  fd.append('branchId', payload.branchId || '');
+  fd.append('dispatchType', payload.dispatchType || 'चलानी');
+  fd.append('letterNumber', payload.letterNumber || defaultLetterNo || '२०८३/८४');
+  fd.append('textLetterDate', String(payload.textLetterDate || '').replace(/\//g, '-'));
+  fd.append('receiptNumber', isFree ? '' : (payload.receiptNumber || ''));
+  fd.append('onlineTransactionNumber', isFree ? '' : (payload.onlineTransactionNumber || ''));
+  fd.append('receiptRemarks', isFree ? (payload.receiptRemarks || 'निशुल्क') : (payload.receiptRemarks || ''));
+  fd.append('receiverName', payload.receiverName || '');
+  fd.append('receiverAddress', payload.receiverAddress || '');
+  fd.append('subject', payload.subject || '');
+  fd.append('postNo', payload.postNo || '');
+  fd.append('bodhartha', payload.bodhartha || '');
+  fd.append('certifyingAuthority', payload.certifyingAuthority || 'वडा अध्यक्ष');
+  if (payload.englishDispatch) {
+    fd.append('englishDispatch', 'on');
+  }
+  if (payload.toWhomConcern) {
+    fd.append('toWhomConcern', 'on');
+  }
+  fd.append('remarks', payload.remarks || '');
+  return fd;
+}
+
+function buildDispatchUrlParams(payload, csrf, defaultLetterNo) {
+  const params = new URLSearchParams();
+  const isFree = payload.isFree !== false && !payload.receiptNumber;
+  params.set('_csrf', csrf);
+  params.set('saveAndPrint', payload.saveAndPrint ? '1' : '0');
+  params.set('id', '');
+  params.set('branchId', payload.branchId || '');
+  params.set('dispatchType', payload.dispatchType || 'चलानी');
+  params.set('letterNumber', payload.letterNumber || defaultLetterNo || '२०८३/८४');
+  params.set('textLetterDate', String(payload.textLetterDate || '').replace(/\//g, '-'));
+  params.set('receiptNumber', isFree ? '' : (payload.receiptNumber || ''));
+  params.set('onlineTransactionNumber', isFree ? '' : (payload.onlineTransactionNumber || ''));
+  params.set('receiptRemarks', isFree ? (payload.receiptRemarks || 'निशुल्क') : (payload.receiptRemarks || ''));
+  params.set('receiverName', payload.receiverName || '');
+  params.set('receiverAddress', payload.receiverAddress || '');
+  params.set('subject', payload.subject || '');
+  params.set('postNo', payload.postNo || '');
+  params.set('bodhartha', payload.bodhartha || '');
+  params.set('certifyingAuthority', payload.certifyingAuthority || 'वडा अध्यक्ष');
+  if (payload.englishDispatch) {
+    params.set('englishDispatch', 'on');
+  }
+  if (payload.toWhomConcern) {
+    params.set('toWhomConcern', 'on');
+  }
+  params.set('remarks', payload.remarks || '');
+  return params;
+}
+
+async function previewMtsChalani(settings, payload) {
+  const { cookie, csrf, defaultLetterNo } = await getAuthenticatedCreatePage(settings);
+  const fd = buildDispatchFormData(payload, csrf, defaultLetterNo);
+  const res = await fetch(`${MTS_BASE}/superuser/dispatch/preview`, {
+    method: 'POST',
+    headers: {
+      'Cookie': cookie,
+      'X-CSRF-TOKEN': csrf,
+      'Referer': `${MTS_BASE}/superuser/dispatch/create`
+    },
+    body: fd
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`MultiTechSys preview returned non-JSON (HTTP ${res.status}).`);
+  }
+  if (!json.success) {
+    throw new Error(json.message || 'MultiTechSys preview failed.');
+  }
+  return {
+    success: true,
+    letterNumber: defaultLetterNo,
+    bodyHtml: absolutizeMtsUrls(json.body || ''),
+    fullHtml: wrapMtsPrintDocument(json.body || '', payload.subject || 'Official Preview')
+  };
+}
+
+async function submitMtsChalani(settings, payload) {
+  const { cookie: initialCookie, csrf, defaultLetterNo } = await getAuthenticatedCreatePage(settings);
+  const params = buildDispatchUrlParams(payload, csrf, defaultLetterNo);
+
+  let cookie = initialCookie;
+  let res = await fetch(`${MTS_BASE}/superuser/dispatch/save-or-update`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Cookie': cookie,
+      'X-CSRF-TOKEN': csrf,
+      'Referer': `${MTS_BASE}/superuser/dispatch/create`
+    },
+    body: params.toString()
+  });
+  cookie = extractCookies(res, cookie);
+
+  let finalUrl = `${MTS_BASE}/superuser/dispatch/save-or-update`;
+  let hops = 0;
+  while ((res.status === 301 || res.status === 302 || res.status === 303) && hops < 5) {
+    const loc = res.headers.get('location');
+    if (!loc) break;
+    finalUrl = new URL(loc, MTS_ORIGIN).href;
+    res = await fetch(finalUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'Cookie': cookie }
+    });
+    cookie = extractCookies(res, cookie);
+    hops++;
+  }
+
+  cachedSession.cookie = cookie;
+  const html = await res.text();
+
+  if (isLoginHtml(html, finalUrl)) {
+    throw new Error('MultiTechSys session expired while saving. Please try again.');
+  }
+
+  // Extract Chalani No. if visible in the resulting page or print sheet
+  const chalaniMatch = html.match(/चलानी\s*नं\.?\s*[:ः]?\s*([०-९0-9\/\-]+)/);
+  const chalaniNo = chalaniMatch ? chalaniMatch[1].trim() : '';
+
+  // Check if the response page itself contains a print sheet or print link
+  const hasPrintSheet = /print-table-structure|print-sheet/i.test(html);
+  const printLinkMatch = html.match(/href="(\/nps\/superuser\/dispatch\/[^"]*print[^"]*)"/i);
+  let printHtml = '';
+
+  if (hasPrintSheet) {
+    printHtml = absolutizeMtsUrls(html);
+  } else if (payload.saveAndPrint && printLinkMatch) {
+    const printUrl = new URL(printLinkMatch[1], MTS_ORIGIN).href;
+    const pRes = await fetch(printUrl, { headers: { 'Cookie': cookie } });
+    if (pRes.ok) {
+      printHtml = absolutizeMtsUrls(await pRes.text());
+    }
+  }
+
+  // Check for server-side validation error messages
+  const errMatch = html.match(/class="[^"]*alert-danger[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+  const serverErr = errMatch ? errMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (serverErr && !hasPrintSheet && finalUrl.includes('create')) {
+    throw new Error(serverErr);
+  }
+
+  return {
+    success: true,
+    chalaniNo,
+    finalUrl,
+    hasPrintSheet: Boolean(printHtml),
+    printHtml: printHtml || '',
+    message: chalaniNo
+      ? `चलानी सफलतापूर्वक दर्ता भयो! (च. नं. ${chalaniNo})`
+      : 'चलानी सफलतापूर्वक MultiTechSys मा दर्ता भयो!'
+  };
+}
+
+module.exports = {
+  MTS_BASE,
+  previewMtsChalani,
+  submitMtsChalani
+};
