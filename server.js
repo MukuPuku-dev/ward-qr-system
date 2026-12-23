@@ -81,7 +81,7 @@ app.use((req, res, next) => {
   const isUuidSubStatus = req.method === 'GET' && /^\/api\/submissions\/[0-9a-f-]{36}(\/preview)?$/i.test(p);
   const isAllowedPublic =
     (req.method === 'GET' && (p === '/upload' || p === '/upload.html' || p === '/api/services' || p === '/favicon.ico'))
-    || (req.method === 'POST' && (p === '/api/upload' || p === '/api/client-prefill'))
+    || (req.method === 'POST' && (p === '/api/upload' || p === '/api/upload-json' || p === '/api/client-prefill'))
     || isUuidSubStatus;
 
   if (isAllowedPublic) return next();
@@ -102,6 +102,7 @@ app.use((req, res, next) => {
     || p.startsWith('/api/auth/')
     || p === '/api/services'
     || p === '/api/upload'
+    || p === '/api/upload-json'
     || p === '/api/client-prefill'
     || p === '/api/qr.png'
     || (req.method === 'GET' && /^\/api\/submissions\/[0-9a-f-]{36}(\/preview)?$/i.test(p))
@@ -346,6 +347,10 @@ app.delete('/api/users/:username', (req, res) => {
 });
 
 app.get('/upload', (req, res) => {
+  const unifiedPath = path.join(__dirname, 'firebase-redirect', 'public', 'index.html');
+  if (fs.existsSync(unifiedPath)) {
+    return res.sendFile(unifiedPath);
+  }
   res.sendFile(path.join(__dirname, 'public', 'upload.html'));
 });
 
@@ -791,6 +796,83 @@ app.post(
     }
   }
 );
+
+// Unified JSON upload endpoint (used by local /upload — same exact payload as ward-qr.web.app!)
+app.post('/api/upload-json', (req, res) => {
+  try {
+    const body = req.body || {};
+    const serviceType = String(body.serviceType || 'citizenship_copy').trim();
+    const extraInputs = body.extraInputs && typeof body.extraInputs === 'object' ? body.extraInputs : {};
+    const saveB64 = (dataUrl, prefix) => {
+      if (!dataUrl || typeof dataUrl !== 'string') return null;
+      const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
+      if (!m) return null;
+      const mime = m[1].toLowerCase();
+      const ext = mime.includes('png') ? '.png' : mime.includes('pdf') ? '.pdf' : '.jpg';
+      const buf = Buffer.from(m[2], 'base64');
+      if (!buf.length) return null;
+      const fullPath = path.join(UPLOADS_DIR, `${Date.now()}-${prefix}-${uuidv4().slice(0, 8)}${ext}`);
+      fs.writeFileSync(fullPath, buf);
+      return fullPath;
+    };
+
+    const frontImagePath = saveB64(body.frontPhoto, 'front');
+    const backImagePath = saveB64(body.backPhoto, 'back');
+    const supportingImagePath = saveB64(body.supportingPhoto, 'support');
+    const parentsImagePath = saveB64(body.parentsPhoto, 'parents');
+    const familyDocPaths = Array.isArray(body.familyDocs)
+      ? body.familyDocs.map((d, i) => saveB64(d, `fam${i + 1}`)).filter(Boolean)
+      : [];
+    const photocopyPaths = Array.isArray(body.photocopyFiles)
+      ? body.photocopyFiles.map((d, i) => saveB64(d, `copy${i + 1}`)).filter(Boolean)
+      : [];
+
+    const settings = getSettings();
+    const id = uuidv4();
+    const tokenNumber = getNextTokenNumber();
+    const submission = {
+      id,
+      tokenNumber,
+      serviceType,
+      serviceTitleNp: getServiceById(serviceType).titleNp,
+      status: serviceType === 'photocopy' ? 'printing' : 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      frontImagePath,
+      backImagePath,
+      supportingImagePath,
+      parentsImagePath,
+      familyDocPaths,
+      photocopyPaths,
+      userHints: {
+        serviceType,
+        phone: String(body.phone || '').trim(),
+        reason: String(extraInputs.reason || 'हराएको').trim(),
+        extraInputs
+      },
+      formData: null,
+      pdfPath: null,
+      printedAt: null,
+      printedOn: null,
+      printCount: 0,
+      errorMessage: null,
+      source: 'local_lan'
+    };
+
+    addSubmission(submission);
+    broadcast('submission_created', toPublicSubmission(submission));
+    setImmediate(() => processSubmission(id));
+
+    res.json({
+      ok: true,
+      id,
+      tokenNumber,
+      autoPrint: Boolean(settings.autoPrint || serviceType === 'photocopy')
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Mobile upload endpoint
 app.post(

@@ -374,6 +374,7 @@
 
   <script>
     const FIREBASE_DB_URL = 'https://ward-qr-default-rtdb.asia-southeast1.firebasedatabase.app';
+    const IS_LOCAL_SERVER = /^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(location.hostname);
 
     const SERVICES = [
       {
@@ -983,6 +984,27 @@
       };
 
       try {
+        if (IS_LOCAL_SERVER) {
+          // Local office PC / Wi-Fi direct upload (works even with ZERO internet!)
+          const res = await fetch('/api/upload-json', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || ('Upload failed (' + res.status + ')'));
+          document.getElementById('step2').classList.add('hidden');
+          document.getElementById('step3').classList.remove('hidden');
+          document.getElementById('tokenDisplay').textContent = '#' + String(data.tokenNumber).padStart(3, '0');
+          const pill = document.getElementById('syncPill');
+          const sub = document.getElementById('successSub');
+          pill.className = 'sync-pill live';
+          pill.textContent = '✓ वडा कार्यालयको कम्प्युटरमा तुरुन्तै प्राप्त भयो!';
+          sub.textContent = 'तपाईंको टोकन नं. तयार छ। कृपया काउन्टरमा यो टोकन नं. देखाउनुहोस् ।';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
         const res = await fetch(`${FIREBASE_DB_URL}/queue/${encodeURIComponent(id)}.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
