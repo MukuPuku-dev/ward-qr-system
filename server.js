@@ -30,6 +30,7 @@ const {
   autoLoginDonidcr,
   fillDonidcrBirthForm,
   verifyCimsWithDonidcr,
+  fetchMarriageDetailFromDonidcr,
   submitDonidcrBirthDirect,
   fillDonidcrMarriageForm,
   submitDonidcrMarriageDirect,
@@ -655,6 +656,36 @@ async function processSubmission(id, opts = {}) {
           };
 
           if (isBirthLike) {
+            // If Parents' Online Marriage Reg No. was provided, auto-pull Father, Mother & Grandfather from DONIDCR /Common/GetMarriageDetail!
+            if (formData.marriageRegNo && (!formData.fatherFnameLoc || !formData.motherFnameLoc)) {
+              try {
+                const marDetail = await fetchMarriageDetailFromDonidcr(formData.marriageRegNo, settings);
+                if (marDetail) {
+                  const fillIfBlank = (k) => { if (!formData[k] && marDetail[k]) formData[k] = marDetail[k]; };
+                  [
+                    'marriageYearLoc', 'marriageMonthLoc', 'marriageDayLoc',
+                    'gfatherFnameLoc', 'gfatherMnameLoc', 'gfatherLnameLoc',
+                    'gfatherFnameEng', 'gfatherMnameEng', 'gfatherLnameEng',
+                    'fatherFnameLoc', 'fatherMnameLoc', 'fatherLnameLoc',
+                    'fatherFnameEng', 'fatherMnameEng', 'fatherLnameEng',
+                    'fatherDobYearLoc', 'fatherDobMonthLoc', 'fatherDobDayLoc',
+                    'fatherCtzNo', 'fatherCtzIssueYearLoc', 'fatherCtzIssueMonthLoc', 'fatherCtzIssueDayLoc',
+                    'motherFnameLoc', 'motherMnameLoc', 'motherLnameLoc',
+                    'motherFnameEng', 'motherMnameEng', 'motherLnameEng',
+                    'motherDobYearLoc', 'motherDobMonthLoc', 'motherDobDayLoc',
+                    'motherCtzNo', 'motherCtzIssueYearLoc', 'motherCtzIssueMonthLoc', 'motherCtzIssueDayLoc'
+                  ].forEach(fillIfBlank);
+                  if (!formData.marriageDateBs && formData.marriageYearLoc && formData.marriageMonthLoc && formData.marriageDayLoc) {
+                    formData.marriageDateBs = `${formData.marriageYearLoc}-${formData.marriageMonthLoc}-${formData.marriageDayLoc}`;
+                  }
+                  const faDisp = [formData.fatherFnameLoc, formData.fatherLnameLoc].filter(Boolean).join(' ');
+                  const moDisp = [formData.motherFnameLoc, formData.motherLnameLoc].filter(Boolean).join(' ');
+                  cimsNotes.push(`Marriage #${formData.marriageRegNo}: ${faDisp} & ${moDisp}`);
+                }
+              } catch (marErr) {
+                console.warn('[Auto MarriageDetail lookup skipped]:', marErr.message);
+              }
+            }
             await checkCimsForRole('father', 'Father');
             await checkCimsForRole('mother', 'Mother');
           } else if (isMarriage) {
@@ -1237,6 +1268,33 @@ app.post('/api/submissions/:id/cims-verify', async (req, res) => {
 
     // VERIFY-ONLY: Never overwrite AI or user-typed form fields with CIMS data!
     if (svc === 'birth_registration' || svc === 'birth_copy') {
+      if (fd.marriageRegNo) {
+        try {
+          const marDetail = await fetchMarriageDetailFromDonidcr(fd.marriageRegNo, settings);
+          if (marDetail) {
+            const fillIfBlank = (k) => { if (!fd[k] && marDetail[k]) fd[k] = marDetail[k]; };
+            [
+              'marriageYearLoc', 'marriageMonthLoc', 'marriageDayLoc',
+              'gfatherFnameLoc', 'gfatherMnameLoc', 'gfatherLnameLoc',
+              'gfatherFnameEng', 'gfatherMnameEng', 'gfatherLnameEng',
+              'fatherFnameLoc', 'fatherMnameLoc', 'fatherLnameLoc',
+              'fatherFnameEng', 'fatherMnameEng', 'fatherLnameEng',
+              'fatherDobYearLoc', 'fatherDobMonthLoc', 'fatherDobDayLoc',
+              'fatherCtzNo', 'fatherCtzIssueYearLoc', 'fatherCtzIssueMonthLoc', 'fatherCtzIssueDayLoc',
+              'motherFnameLoc', 'motherMnameLoc', 'motherLnameLoc',
+              'motherFnameEng', 'motherMnameEng', 'motherLnameEng',
+              'motherDobYearLoc', 'motherDobMonthLoc', 'motherDobDayLoc',
+              'motherCtzNo', 'motherCtzIssueYearLoc', 'motherCtzIssueMonthLoc', 'motherCtzIssueDayLoc'
+            ].forEach(fillIfBlank);
+            if (!fd.marriageDateBs && fd.marriageYearLoc && fd.marriageMonthLoc && fd.marriageDayLoc) {
+              fd.marriageDateBs = `${fd.marriageYearLoc}-${fd.marriageMonthLoc}-${fd.marriageDayLoc}`;
+            }
+            verifiedParts.push(`Marriage #${fd.marriageRegNo}: ${[fd.fatherFnameLoc, fd.fatherLnameLoc].filter(Boolean).join(' ')} & ${[fd.motherFnameLoc, fd.motherLnameLoc].filter(Boolean).join(' ')}`);
+          }
+        } catch (marErr) {
+          missedParts.push(`Marriage #${fd.marriageRegNo}`);
+        }
+      }
       if (fd.fatherCtzNo && mkDate(fd.fatherCtzIssueYearLoc, fd.fatherCtzIssueMonthLoc, fd.fatherCtzIssueDayLoc)) {
         await safeVerify('father', 'Father', {
           citizenshipNo: fd.fatherCtzNo,

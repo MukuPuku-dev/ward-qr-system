@@ -2152,6 +2152,77 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
   };
 }
 
+// --- HELPER: Fetch official Marriage Detail JSON from DONIDCR (/Common/GetMarriageDetail) ---
+async function fetchMarriageDetailFromDonidcr(marriageRegNo, settings = {}, _retried = false) {
+  const id = nepaliToAsciiDigits(String(marriageRegNo || '').trim());
+  if (!id) return null;
+  const status = await ensureDonidcrSession(settings);
+  const raw = await evalInTab(status.wsUrl, `(async () => {
+    const r = await fetch('/Common/GetMarriageDetail?MarriageId=' + encodeURIComponent(${JSON.stringify(id)}), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const text = await r.text();
+    return { status: r.status, text };
+  })()`);
+  const textStr = String(raw?.text || '');
+  if (/txtUsername|btnLogin|Please enter your username/i.test(textStr) && !_retried) {
+    await autoLoginDonidcr(settings, { forceRelogin: true });
+    return fetchMarriageDetailFromDonidcr(marriageRegNo, settings, true);
+  }
+  let obj = null;
+  try {
+    const first = JSON.parse(textStr);
+    obj = typeof first === 'string' ? JSON.parse(first) : first;
+  } catch {
+    return null;
+  }
+  if (!obj || obj.defRegFormNo == null) return null;
+  const s = (v) => (v === undefined || v === null ? '' : String(v).trim());
+  const pad2 = (v) => { const n = nepaliToAsciiDigits(s(v)); return n ? n.padStart(2, '0') : ''; };
+  return {
+    raw: obj,
+    marriageYearLoc: nepaliToAsciiDigits(s(obj.marriageYrLoc)),
+    marriageMonthLoc: pad2(obj.marriageMonLoc),
+    marriageDayLoc: pad2(obj.marriageDayLoc),
+    gfatherFnameLoc: s(obj.husFatherFnameLoc),
+    gfatherMnameLoc: s(obj.husFatherMnameLoc),
+    gfatherLnameLoc: s(obj.husFatherLnameLoc),
+    gfatherFnameEng: s(obj.husFatherFnameEng),
+    gfatherMnameEng: s(obj.husFatherMnameEng),
+    gfatherLnameEng: s(obj.husFatherLnameEng),
+    fatherFnameLoc: s(obj.husFirstNameLoc),
+    fatherMnameLoc: s(obj.husMiddleNameLoc),
+    fatherLnameLoc: s(obj.husLastNameLoc),
+    fatherFnameEng: s(obj.husFirstNameEng),
+    fatherMnameEng: s(obj.husMiddleNameEng),
+    fatherLnameEng: s(obj.husLastNameEng),
+    fatherDobYearLoc: nepaliToAsciiDigits(s(obj.husBirthYrLoc)),
+    fatherDobMonthLoc: pad2(obj.husBirthMonLoc),
+    fatherDobDayLoc: pad2(obj.husBirthDayLoc),
+    fatherCtzNo: nepaliToAsciiDigits(s(obj.husCtzNo)),
+    fatherCtzIssueYearLoc: nepaliToAsciiDigits(s(obj.husCtzIssueYrLoc)),
+    fatherCtzIssueMonthLoc: pad2(obj.husCtzIssueMonLoc),
+    fatherCtzIssueDayLoc: pad2(obj.husCtzIssueDayLoc),
+    fatherCtzIssueDistrictCd: s(obj.husCtzIssueDistrictCd),
+    motherFnameLoc: s(obj.wifeFirstNameLoc),
+    motherMnameLoc: s(obj.wifeMiddleNameLoc),
+    motherLnameLoc: s(obj.wifeLastNameLoc),
+    motherFnameEng: s(obj.wifeFirstNameEng),
+    motherMnameEng: s(obj.wifeMiddleNameEng),
+    motherLnameEng: s(obj.wifeLastNameEng),
+    motherDobYearLoc: nepaliToAsciiDigits(s(obj.wifeBirthYrLoc)),
+    motherDobMonthLoc: pad2(obj.wifeBirthMonLoc),
+    motherDobDayLoc: pad2(obj.wifeBirthDayLoc),
+    motherCtzNo: nepaliToAsciiDigits(s(obj.wifeCtzNo)),
+    motherCtzIssueYearLoc: nepaliToAsciiDigits(s(obj.wifeCtzIssueYrLoc)),
+    motherCtzIssueMonthLoc: pad2(obj.wifeCtzIssueMonLoc),
+    motherCtzIssueDayLoc: pad2(obj.wifeCtzIssueDayLoc),
+    motherCtzIssueDistrictCd: s(obj.wifeCtzIssueDistrictCd)
+  };
+}
+
 // --- HELPER: Fetch official Birth Detail JSON from DONIDCR (/Common/GetBirthDetailFromMember) ---
 async function fetchBirthDetailFromMember(birthId, settings = {}, _retried = false) {
   const id = nepaliToAsciiDigits(String(birthId || '').trim());
@@ -2989,6 +3060,7 @@ module.exports = {
   autoLoginDonidcr,
   fillDonidcrBirthForm,
   verifyCimsWithDonidcr,
+  fetchMarriageDetailFromDonidcr,
   buildBirthDirectPayload,
   submitDonidcrBirthDirect,
   fillDonidcrMarriageForm,
