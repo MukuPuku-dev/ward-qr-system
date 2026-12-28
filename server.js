@@ -499,6 +499,15 @@ app.get('/api/submissions/:id', (req, res) => {
 });
 
 // Async AI + PDF + Optional Auto-Print pipeline
+function withTimeout(promise, ms, label = 'operation') {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+    )
+  ]);
+}
+
 async function processSubmission(id, opts = {}) {
   const sub = getSubmissionById(id);
   if (!sub) return;
@@ -597,13 +606,24 @@ async function processSubmission(id, opts = {}) {
       });
     }
 
+    // If AI was skipped (e.g. Direct Entry Birth Registration with no photo), mark ready_for_review IMMEDIATELY
+    // so the UI never hangs on "Analyzing..." while optional DONIDCR/Marriage/CIMS lookups run!
+    if (formData?.aiSkipped) {
+      const quickReady = updateSubmission(id, {
+        status: 'ready_for_review',
+        formData,
+        errorMessage: null
+      });
+      broadcast('submission_updated', toPublicSubmission(quickReady));
+    }
+
     // Auto-check CIMS as READ-ONLY verification (never overwrite AI/user-typed fields!)
     const isBirthLike = formData?.serviceType === 'birth_registration' || formData?.serviceType === 'birth_copy';
     const isMarriage = formData?.serviceType === 'marriage_registration';
     const isMigration = formData?.serviceType === 'migration_registration';
     if ((isBirthLike || isMarriage || isMigration) && !formData.demoMode) {
       try {
-        const st = await getDonidcrStatus();
+        const st = await withTimeout(getDonidcrStatus(), 4000, 'DONIDCR status check');
         if (st.browserConnected && st.donidcrOpen) {
           const mkDate = (y, m, d) => (y && m && d ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '');
           const cimsNotes = [];
@@ -618,11 +638,15 @@ async function processSubmission(id, opts = {}) {
             );
             if (!ctzNo || !issueDateBs) return;
             try {
-              const res = await verifyCimsWithDonidcr({
-                citizenshipNo: ctzNo,
-                issueDateBs,
-                issueDistrict: formData[`${prefix}CtzIssueDistrictNp`] || settings.officeDistrictNp
-              }, settings);
+              const res = await withTimeout(
+                verifyCimsWithDonidcr({
+                  citizenshipNo: ctzNo,
+                  issueDateBs,
+                  issueDistrict: formData[`${prefix}CtzIssueDistrictNp`] || settings.officeDistrictNp
+                }, settings),
+                10000,
+                `CIMS ${label}`
+              );
               if (res.ok && res.normalized) {
                 const n = res.normalized;
                 cimsCheck[prefix] = {
@@ -663,7 +687,11 @@ async function processSubmission(id, opts = {}) {
             // If Parents' Online Marriage Reg No. was provided, auto-pull Father, Mother & Grandfather from DONIDCR /Common/GetMarriageDetail!
             if (formData.marriageRegNo && (!formData.fatherFnameLoc || !formData.motherFnameLoc)) {
               try {
-                const marDetail = await fetchMarriageDetailFromDonidcr(formData.marriageRegNo, settings);
+                const marDetail = await withTimeout(
+                  fetchMarriageDetailFromDonidcr(formData.marriageRegNo, settings),
+                  10000,
+                  'DONIDCR Marriage lookup'
+                );
                 if (marDetail) {
                   const fillIfBlank = (k) => { if (!formData[k] && marDetail[k]) formData[k] = marDetail[k]; };
                   [
@@ -714,15 +742,18 @@ async function processSubmission(id, opts = {}) {
     }
 
     const isPhotocopy = formData?.serviceType === 'photocopy';
-    const frontIsPdf = isPhotocopy && sub.frontImagePath && sub.frontImagePath.toLowerCase().endsWith('.pdf') && fs.existsSync(sub.frontImagePath);
-    const pdfPath = frontIsPdf ? sub.frontImagePath : await generatePdfForSubmission(id, formData);
-
-    // Re-read settings in case the user toggled autoPrint while AI was running
-    const latestSettings = getSettings();
     const isDonidcr = formData?.serviceType === 'birth_registration'
       || formData?.serviceType === 'birth_copy'
       || formData?.serviceType === 'marriage_registration'
       || formData?.serviceType === 'migration_registration';
+    const frontIsPdf = isPhotocopy && sub.frontImagePath && sub.frontImagePath.toLowerCase().endsWith('.pdf') && fs.existsSync(sub.frontImagePath);
+    // Skip slow headless-Chrome PDF rendering on intake for DONIDCR forms (generated on-demand if Open PDF is clicked)
+    const pdfPath = frontIsPdf
+      ? sub.frontImagePath
+      : (isDonidcr ? null : await generatePdfForSubmission(id, formData));
+
+    // Re-read settings in case the user toggled autoPrint while AI was running
+    const latestSettings = getSettings();
 
     // Photocopy ALWAYS prints directly to the office printer (even if Review Mode is on for other forms)
     if ((latestSettings.autoPrint || isPhotocopy) && !isDonidcr) {
@@ -1619,4 +1650,10 @@ app.listen(PORT, '0.0.0.0', () => {
 
   // Auto-start Firebase Cloud Queue listener (works independently on ANY staff PC, no tunnel needed!)
   startOfficeFirebaseSync();
+
+  // Recover any submissions left stuck in 'analyzing' from before a restart/timeout
+  const stuck = getSubmissions().filter((s) => s.status === 'analyzing');
+  for (const s of stuck) {
+    setImmediate(() => processSubmission(s.id));
+  }
 });
