@@ -55,6 +55,29 @@ function absolutizeMtsUrls(html) {
     .replace(/(src|href)=(['"])\/nps\//gi, `$1=$2${MTS_ORIGIN}/nps/`);
 }
 
+function injectSignatoryNameIntoPrintSign(html, signatoryName) {
+  const cleanName = String(signatoryName || '').trim();
+  if (!html || !cleanName) return html;
+  return String(html).replace(
+    /(<div\s+class=['"]print-sign['"][^>]*>\s*<div[^>]*>)([\s\S]*?)(<\/div>\s*<\/div>)/gi,
+    (full, openTag, inner, closeTag) => {
+      if (inner.includes(cleanName)) return full;
+      const escaped = cleanName
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const updatedInner = inner.replace(
+        /(<br\s*\/?>\s*)/i,
+        `$1<strong>${escaped}</strong><br/>`
+      );
+      if (updatedInner !== inner) {
+        return `${openTag}${updatedInner}${closeTag}`;
+      }
+      return `${openTag}<strong>${escaped}</strong><br/>${inner}${closeTag}`;
+    }
+  );
+}
+
 function wrapMtsPrintDocument(bodyHtml, title = 'Official Chalani Print') {
   const cleanBody = absolutizeMtsUrls(bodyHtml);
   if (/<html[\s>]/i.test(cleanBody)) {
@@ -264,11 +287,15 @@ async function previewMtsChalani(settings, payload) {
   if (!json.success) {
     throw new Error(json.message || 'MultiTechSys preview failed.');
   }
+  const processedBody = injectSignatoryNameIntoPrintSign(
+    absolutizeMtsUrls(json.body || ''),
+    payload.signatoryName
+  );
   return {
     success: true,
     letterNumber: defaultLetterNo,
-    bodyHtml: absolutizeMtsUrls(json.body || ''),
-    fullHtml: wrapMtsPrintDocument(json.body || '', payload.subject || 'Official Preview')
+    bodyHtml: processedBody,
+    fullHtml: wrapMtsPrintDocument(processedBody, payload.subject || 'Official Preview')
   };
 }
 
@@ -322,12 +349,18 @@ async function submitMtsChalani(settings, payload) {
   let printHtml = '';
 
   if (hasPrintSheet) {
-    printHtml = absolutizeMtsUrls(html);
+    printHtml = injectSignatoryNameIntoPrintSign(
+      absolutizeMtsUrls(html),
+      payload.signatoryName
+    );
   } else if (payload.saveAndPrint && printLinkMatch) {
     const printUrl = new URL(printLinkMatch[1], MTS_ORIGIN).href;
     const pRes = await fetch(printUrl, { headers: { 'Cookie': cookie } });
     if (pRes.ok) {
-      printHtml = absolutizeMtsUrls(await pRes.text());
+      printHtml = injectSignatoryNameIntoPrintSign(
+        absolutizeMtsUrls(await pRes.text()),
+        payload.signatoryName
+      );
     }
   }
 
