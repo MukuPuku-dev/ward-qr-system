@@ -329,7 +329,7 @@ function renderDetail(sub) {
 
   // Render AI Staff Insights & live readiness checklist
   renderStaffInsights(sub, fd);
-  renderCimsDataPanel(sub, false);
+  updatePersonCimsButtons(sub);
 
   // Refresh preview iframe
   const iframe = document.getElementById('previewFrame');
@@ -989,113 +989,269 @@ document.getElementById('autofillDonidcrBtn').addEventListener('click', async ()
   }
 });
 
-let cimsPanelExpandedBySubId = {};
+// ======================================================
+// PERSON-SPECIFIC CIMS VIEW & ONE-CLICK IMPORT MODAL
+// ======================================================
+const PERSON_CIMS_META = {
+  applicant: { label: '👤 Applicant (निवेदक)' },
+  father: { label: '👨 Father (बाबु)' },
+  mother: { label: '👩 Mother (आमा)' },
+  husband: { label: '🤵 Husband (दुलहा / पति)' },
+  wife: { label: '👰 Wife (दुलही / पत्नी)' },
+  head: { label: '🏠 Household Head (परिवार मूली)' }
+};
 
-function renderCimsDataPanel(sub, autoExpand = false) {
-  const panel = document.getElementById('cimsDataPanel');
-  if (!panel) return;
-  const check = sub?.formData?.cimsCheck;
-  if (!check || typeof check !== 'object') {
-    panel.style.display = 'none';
-    panel.innerHTML = '';
-    return;
-  }
+let activePersonCimsState = { role: null, normalized: null };
 
-  const roleLabels = {
-    applicant: '👤 Applicant (निवेदक)',
-    father: '👨 Father (बाबु)',
-    mother: '👩 Mother (आमा)',
-    husband: '🤵 Husband (दुलहा / पति)',
-    wife: '👰 Wife (दुलही / पत्नी)',
-    head: '🏠 Household Head (घरमुली)'
-  };
+function getCachedCimsForRole(sub, role) {
+  const entry = sub?.formData?.cimsCheck?.[role];
+  if (!entry || typeof entry !== 'object') return null;
+  if (!entry.ok && !entry.verified) return null;
+  return entry.normalized || entry;
+}
 
-  const entries = [];
-  for (const [key, val] of Object.entries(check)) {
-    if (!val || typeof val !== 'object') continue;
-    const norm = val.normalized || (val.verified ? val : null);
-    if (!norm || (!val.ok && !val.verified)) continue;
-    entries.push({ key, label: roleLabels[key] || key, n: norm });
-  }
+function updatePersonCimsButtons(sub) {
+  document.querySelectorAll('.person-cims-btn[data-cims-role]').forEach((btn) => {
+    const role = btn.dataset.cimsRole;
+    const norm = getCachedCimsForRole(sub, role);
+    if (norm) {
+      btn.classList.add('verified');
+      btn.textContent = '✓ CIMS · View / Import';
+    } else {
+      btn.classList.remove('verified');
+      btn.textContent = '🔍 CIMS';
+    }
+  });
+}
 
-  if (entries.length === 0) {
-    panel.style.display = 'none';
-    panel.innerHTML = '';
-    return;
-  }
-
-  if (autoExpand && sub?.id) {
-    cimsPanelExpandedBySubId[sub.id] = true;
-  }
-  const isOpen = Boolean(sub?.id && cimsPanelExpandedBySubId[sub.id]);
-
-  const rowsHtml = entries.map(({ label, n }) => {
-    const addrNe = [n.districtNe, n.localLevelNe, n.ward ? `वडा ${n.ward}` : ''].filter(Boolean).join(', ');
-    const addrEn = [n.districtEn, n.localLevelEn, n.ward ? `Ward ${n.ward}` : ''].filter(Boolean).join(', ');
-    const tr = (k, ne, en) => {
-      if (!ne && !en) return '';
-      return `<tr>
-        <td style="padding:4px 8px; border:1px solid #cbd5e1; background:#f8fafc; font-weight:700; width:26%; color:#334155;">${escapeHtml(k)}</td>
-        <td style="padding:4px 8px; border:1px solid #cbd5e1; width:37%;">${escapeHtml(ne || '—')}</td>
-        <td style="padding:4px 8px; border:1px solid #cbd5e1; width:37%;">${escapeHtml(en || '—')}</td>
-      </tr>`;
+function readRoleCimsQueryFromForm(role) {
+  const fd = collectFormValues();
+  const mkDate = (y, m, d) => (y && m && d ? `${String(y).trim()}-${String(m).trim().padStart(2, '0')}-${String(d).trim().padStart(2, '0')}` : '');
+  if (role === 'applicant') {
+    return {
+      citizenshipNo: (fd.citizenshipNo || '').trim(),
+      issueDateBs: (fd.issueDateBs || '').trim(),
+      issueDistrict: (fd.issueDistrictNp || state.settings?.officeDistrictNp || 'सुनसरी').trim()
     };
-    return `
-      <div style="margin-top:8px; border:1px solid #bbf7d0; border-radius:8px; overflow:hidden; background:#fff;">
-        <div style="background:#f0fdf4; padding:5px 10px; font-size:0.78rem; font-weight:800; color:#166534; display:flex; justify-content:space-between; align-items:center;">
-          <span>${escapeHtml(label)}</span>
-          <span style="font-weight:600; color:#15803d;">ना.प्र.नं.: ${escapeHtml(n.matchedCitizenshipNo || n.citizenshipNo || '')} ${n.issueDateBs ? `· जारी: ${escapeHtml(n.issueDateBs)}` : ''}</span>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:0.79rem;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th style="padding:4px 8px; border:1px solid #cbd5e1; text-align:left;">विवरण</th>
-              <th style="padding:4px 8px; border:1px solid #cbd5e1; text-align:left;">नेपाली</th>
-              <th style="padding:4px 8px; border:1px solid #cbd5e1; text-align:left;">ENGLISH</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${tr('नाम (Name)', n.fullNameNe, n.fullNameEn)}
-            ${tr('जन्म मिति (DOB)', n.dobBsRaw || n.dobBs, n.dobAdRaw)}
-            ${tr('लिङ्ग (Gender)', n.genderNe, n.genderEn)}
-            ${tr('ठेगाना (Address)', addrNe, addrEn)}
-            ${tr('बाबुको नाम (Father)', n.fatherNameNe, n.fatherNameEn)}
-            ${tr('आमाको नाम (Mother)', n.motherNameNe, n.motherNameEn)}
-            ${tr('पति/पत्नी (Spouse)', n.spouseNameNe, n.spouseNameEn)}
-            ${tr('नागरिकता प्रकार (Type)', n.citizenshipTypeNe, n.citizenshipTypeEn)}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }).join('');
+  }
+  return {
+    citizenshipNo: (fd[`${role}CtzNo`] || '').trim(),
+    issueDateBs: mkDate(fd[`${role}CtzIssueYearLoc`], fd[`${role}CtzIssueMonthLoc`], fd[`${role}CtzIssueDayLoc`]),
+    issueDistrict: (fd[`${role}CtzIssueDistrictNp`] || state.settings?.officeDistrictNp || 'सुनसरी').trim()
+  };
+}
 
-  panel.style.display = 'block';
-  panel.innerHTML = `
-    <div style="background:#ecfdf5; border:1px solid #86efac; border-radius:9px; padding:7px 11px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div style="font-size:0.8rem; font-weight:800; color:#166534;">
-          🏛️ Official CIMS Record Verified (${entries.length}) — ${entries.map((e) => escapeHtml(e.n.fullNameNe || e.n.fullNameEn)).join(' · ')}
-        </div>
-        <button type="button" id="toggleCimsDataBtn" class="btn btn-outline" style="padding:3px 10px; font-size:0.74rem; border-color:#22c55e; color:#166534;">
-          ${isOpen ? '🙈 Hide CIMS Details' : '👁️ View CIMS Details'}
-        </button>
-      </div>
-      <div id="cimsDataBody" style="display:${isOpen ? 'block' : 'none'};">
-        ${rowsHtml}
-      </div>
+function renderPersonCimsTableHtml(n) {
+  const addrNe = [n.districtNe, n.localLevelNe, n.ward ? `वडा ${n.ward}` : ''].filter(Boolean).join(', ');
+  const addrEn = [n.districtEn, n.localLevelEn, n.ward ? `Ward ${n.ward}` : ''].filter(Boolean).join(', ');
+  const tr = (k, ne, en) => {
+    if (!ne && !en) return '';
+    return `<tr>
+      <td style="padding:6px 9px; border:1px solid #cbd5e1; background:#f8fafc; font-weight:700; width:28%; color:#334155;">${escapeHtml(k)}</td>
+      <td style="padding:6px 9px; border:1px solid #cbd5e1; width:36%;">${escapeHtml(ne || '—')}</td>
+      <td style="padding:6px 9px; border:1px solid #cbd5e1; width:36%;">${escapeHtml(en || '—')}</td>
+    </tr>`;
+  };
+  return `
+    <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:7px 11px; margin-bottom:10px; font-size:0.82rem; color:#166534; font-weight:700; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+      <span>✓ Official CIMS Record Found</span>
+      <span>ना.प्र.नं.: ${escapeHtml(n.matchedCitizenshipNo || n.citizenshipNo || '')} ${n.issueDateBs ? `· जारी: ${escapeHtml(n.issueDateBs)}` : ''}</span>
     </div>
+    <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px 9px; border:1px solid #cbd5e1; text-align:left;">विवरण</th>
+          <th style="padding:6px 9px; border:1px solid #cbd5e1; text-align:left;">नेपाली</th>
+          <th style="padding:6px 9px; border:1px solid #cbd5e1; text-align:left;">ENGLISH</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${tr('नाम (Name)', n.fullNameNe, n.fullNameEn)}
+        ${tr('जन्म मिति (DOB)', n.dobBsRaw || n.dobBs, n.dobAdRaw)}
+        ${tr('लिङ्ग (Gender)', n.genderNe, n.genderEn)}
+        ${tr('स्थायी ठेगाना (Address)', addrNe, addrEn)}
+        ${tr('बाबुको नाम (Father)', n.fatherNameNe, n.fatherNameEn)}
+        ${tr('आमाको नाम (Mother)', n.motherNameNe, n.motherNameEn)}
+        ${tr('पति/पत्नी (Spouse)', n.spouseNameNe, n.spouseNameEn)}
+        ${tr('नागरिकता प्रकार (Type)', n.citizenshipTypeNe, n.citizenshipTypeEn)}
+      </tbody>
+    </table>
   `;
+}
 
-  const toggleBtn = document.getElementById('toggleCimsDataBtn');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      if (sub?.id) cimsPanelExpandedBySubId[sub.id] = !cimsPanelExpandedBySubId[sub.id];
-      renderCimsDataPanel(sub, false);
+function setFormFieldValue(name, val) {
+  if (val === undefined || val === null || String(val).trim() === '') return false;
+  const form = document.getElementById('editForm');
+  if (!form) return false;
+  const el = form.elements.namedItem(name);
+  if (!el) return false;
+  el.value = String(val).trim();
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+
+function splitFullNameParts(full) {
+  const parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: '', middle: '', last: '' };
+  if (parts.length === 1) return { first: parts[0], middle: '', last: '' };
+  if (parts.length === 2) return { first: parts[0], middle: '', last: parts[1] };
+  return { first: parts[0], middle: parts.slice(1, -1).join(' '), last: parts[parts.length - 1] };
+}
+
+function importCimsRecordToRole(role, n) {
+  if (!role || !n) return;
+  let filled = 0;
+  const set = (k, v) => { if (setFormFieldValue(k, v)) filled++; };
+
+  if (role === 'applicant') {
+    set('citizenshipNo', n.matchedCitizenshipNo || n.citizenshipNo);
+    set('fullNameNp', n.fullNameNe);
+    set('fullNameEn', (n.fullNameEn || '').toUpperCase());
+    if (n.dobBsRaw) set('dobBs', n.dobBsRaw.replace(/-/g, '/'));
+    if (n.dobAdRaw) set('dobAd', n.dobAdRaw);
+    set('genderNp', n.genderNe);
+    set('genderEn', n.genderEn);
+    set('citizenshipTypeNp', n.citizenshipTypeNe);
+    set('permanentDistrictNp', n.districtNe);
+    set('permanentMunicipalityNp', n.localLevelNe);
+    set('permanentWardNoNp', n.ward);
+    set('fatherNameNp', n.fatherNameNe);
+    set('motherNameNp', n.motherNameNe);
+    set('spouseNameNp', n.spouseNameNe);
+  } else {
+    const neName = n.firstNameLoc ? { first: n.firstNameLoc, middle: n.middleNameLoc, last: n.lastNameLoc } : splitFullNameParts(n.fullNameNe);
+    const enName = n.firstNameEng ? { first: n.firstNameEng, middle: n.middleNameEng, last: n.lastNameEng } : splitFullNameParts(n.fullNameEn);
+    set(`${role}FnameLoc`, neName.first);
+    set(`${role}MnameLoc`, neName.middle);
+    set(`${role}LnameLoc`, neName.last);
+    set(`${role}FnameEng`, enName.first);
+    set(`${role}MnameEng`, enName.middle);
+    set(`${role}LnameEng`, enName.last);
+    set(`${role}DobYearLoc`, n.dobYearLoc);
+    set(`${role}DobMonthLoc`, n.dobMonthLoc);
+    set(`${role}DobDayLoc`, n.dobDayLoc);
+    if (n.matchedCitizenshipNo) set(`${role}CtzNo`, n.matchedCitizenshipNo);
+
+    if (role === 'wife') {
+      set('wifeDistrictNp', n.districtNe);
+      set('wifeMunicipalityNp', n.localLevelNe);
+      set('wifeWardNo', n.ward);
+    }
+    if (role === 'husband' || role === 'wife') {
+      const fNe = splitFullNameParts(n.fatherNameNe);
+      if (fNe.first) {
+        set(`${role}FatherFnameLoc`, fNe.first);
+        set(`${role}FatherMnameLoc`, fNe.middle);
+        set(`${role}FatherLnameLoc`, fNe.last);
+      }
+      const mNe = splitFullNameParts(n.motherNameNe);
+      if (mNe.first) {
+        set(`${role}MotherFnameLoc`, mNe.first);
+        set(`${role}MotherMnameLoc`, mNe.middle);
+        set(`${role}MotherLnameLoc`, mNe.last);
+      }
+    }
+  }
+
+  document.getElementById('personCimsModal').style.display = 'none';
+  showToast(`✓ Imported ${filled} field(s) from CIMS into ${PERSON_CIMS_META[role]?.label || role}! Click "💾 Save Edits" to persist.`);
+}
+
+async function openPersonCimsModal(role, forceFetch = false) {
+  const modal = document.getElementById('personCimsModal');
+  const titleEl = document.getElementById('personCimsTitle');
+  const bodyEl = document.getElementById('personCimsBody');
+  const importBtn = document.getElementById('importPersonCimsBtn');
+  if (!modal || !bodyEl) return;
+
+  const meta = PERSON_CIMS_META[role] || { label: role };
+  const curSub = state.submissions.find((s) => s.id === state.selectedId);
+  titleEl.textContent = `🏛️ CIMS Record — ${meta.label}`;
+  activePersonCimsState = { role, normalized: null };
+
+  const cached = !forceFetch ? getCachedCimsForRole(curSub, role) : null;
+  if (cached) {
+    activePersonCimsState.normalized = cached;
+    bodyEl.innerHTML = renderPersonCimsTableHtml(cached);
+    importBtn.style.display = 'inline-flex';
+    modal.style.display = 'flex';
+    return;
+  }
+
+  const query = readRoleCimsQueryFromForm(role);
+  if (!query.citizenshipNo || !query.issueDateBs) {
+    bodyEl.innerHTML = `<div style="background:#fef3c7; border:1px solid #fcd34d; color:#92400e; padding:10px 12px; border-radius:8px; font-size:0.84rem;">
+      ⚠️ Please enter <strong>Citizenship No.</strong> and <strong>Issue Date (BS)</strong> for <strong>${escapeHtml(meta.label)}</strong> first, then click <strong>🔍 CIMS</strong>.
+    </div>`;
+    importBtn.style.display = 'none';
+    modal.style.display = 'flex';
+    return;
+  }
+
+  bodyEl.innerHTML = `<div style="padding:18px; text-align:center; color:#475569; font-size:0.86rem;">
+    🔍 Checking DONIDCR CIMS for <strong>${escapeHtml(query.citizenshipNo)}</strong> (${escapeHtml(query.issueDateBs)}, ${escapeHtml(query.issueDistrict)})...
+  </div>`;
+  importBtn.style.display = 'none';
+  modal.style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/donidcr/cims', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(query)
     });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'CIMS lookup failed');
+
+    if (data.ok && data.normalized) {
+      activePersonCimsState.normalized = data.normalized;
+      if (curSub) {
+        curSub.formData = curSub.formData || {};
+        curSub.formData.cimsCheck = { ...(curSub.formData.cimsCheck || {}), [role]: data };
+        updatePersonCimsButtons(curSub);
+      }
+      bodyEl.innerHTML = renderPersonCimsTableHtml(data.normalized);
+      importBtn.style.display = 'inline-flex';
+    } else {
+      bodyEl.innerHTML = `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:11px 13px; border-radius:8px; font-size:0.84rem;">
+        ⚠️ माफ गर्नुहोस्। विवरण प्राप्त हुन सकेन। ('/' वा '-' र अङ्कहरू रुजु गरी पुनः प्रयास गर्नुहोस्।)<br/>
+        <span style="font-size:0.78rem; color:#7f1d1d;">Checked: ${escapeHtml(query.citizenshipNo)} · ${escapeHtml(query.issueDateBs)} · ${escapeHtml(query.issueDistrict)}</span>
+      </div>`;
+      importBtn.style.display = 'none';
+    }
+  } catch (err) {
+    bodyEl.innerHTML = `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:11px 13px; border-radius:8px; font-size:0.84rem;">
+      ❌ ${escapeHtml(err.message)}
+    </div>`;
+    importBtn.style.display = 'none';
   }
 }
 
-// Direct CIMS Citizenship Verification handler
+document.querySelectorAll('.person-cims-btn[data-cims-role]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openPersonCimsModal(btn.dataset.cimsRole, false);
+  });
+});
+
+document.getElementById('closePersonCimsBtn')?.addEventListener('click', () => {
+  document.getElementById('personCimsModal').style.display = 'none';
+});
+document.getElementById('cancelPersonCimsBtn')?.addEventListener('click', () => {
+  document.getElementById('personCimsModal').style.display = 'none';
+});
+document.getElementById('recheckPersonCimsBtn')?.addEventListener('click', () => {
+  if (activePersonCimsState.role) openPersonCimsModal(activePersonCimsState.role, true);
+});
+document.getElementById('importPersonCimsBtn')?.addEventListener('click', () => {
+  if (activePersonCimsState.role && activePersonCimsState.normalized) {
+    importCimsRecordToRole(activePersonCimsState.role, activePersonCimsState.normalized);
+  }
+});
+
+// Direct CIMS Citizenship Verification handler (checks all people in the submission)
 document.getElementById('cimsVerifyBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
   const btn = document.getElementById('cimsVerifyBtn');
@@ -1115,7 +1271,12 @@ document.getElementById('cimsVerifyBtn').addEventListener('click', async () => {
       const curSub = state.submissions.find((s) => s.id === state.selectedId);
       if (curSub) {
         curSub.formData = { ...(curSub.formData || {}), cimsVerified: true, cimsCheck: data.results };
-        renderCimsDataPanel(curSub, true);
+        updatePersonCimsButtons(curSub);
+      }
+      // If single-applicant form, pop open their CIMS modal directly so user can view/import immediately
+      const okRoles = Object.entries(data.results || {}).filter(([, v]) => v && (v.ok || v.verified)).map(([k]) => k);
+      if (okRoles.length === 1) {
+        openPersonCimsModal(okRoles[0], false);
       }
     } else {
       showToast(`⚠️ ${data.message}`);

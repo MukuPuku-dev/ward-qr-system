@@ -120,7 +120,6 @@
 
         <div class="alert-banner" id="alertBanner" style="display:none;"></div>
         <div class="insights-card" id="staffInsightsCard" style="display:none;"></div>
-        <div id="cimsDataPanel" style="display:none; margin:0 14px 8px;"></div>
 
         <div class="tabs">
           <button class="tab active" data-tab="review">📝 Review & Edit Fields</button>
@@ -272,7 +271,10 @@
                   <div class="birth-card">
                     <div class="birth-card-head">
                       <span>👨 2. Father Details (बाबुको विवरण)</span>
-                      <span class="birth-card-badge">Compulsory</span>
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <button type="button" class="person-cims-btn" data-cims-role="father" title="Verify Father's citizenship in CIMS, view record, or import into Father fields">🔍 CIMS</button>
+                        <span class="birth-card-badge">Compulsory</span>
+                      </div>
                     </div>
                     <div class="birth-card-grid">
                       <div class="field"><label>बाबु पहिलो नाम (NP) *</label><input name="fatherFnameLoc" /></div>
@@ -311,7 +313,10 @@
                   <div class="birth-card">
                     <div class="birth-card-head">
                       <span>👩 3. Mother Details (आमाको विवरण)</span>
-                      <span class="birth-card-badge">Compulsory</span>
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <button type="button" class="person-cims-btn" data-cims-role="mother" title="Verify Mother's citizenship in CIMS, view record, or import into Mother fields">🔍 CIMS</button>
+                        <span class="birth-card-badge">Compulsory</span>
+                      </div>
                     </div>
                     <div class="birth-card-grid">
                       <div class="field"><label>आमा पहिलो नाम (NP) *</label><input name="motherFnameLoc" /></div>
@@ -407,7 +412,10 @@
                     </select>
                   </div>
 
-                  <div class="section-label">🤵 Boy / Husband Details (दुलाहा / पति)</div>
+                  <div class="section-label section-label-flex">
+                    <span>🤵 Boy / Husband Details (दुलाहा / पति)</span>
+                    <button type="button" class="person-cims-btn" data-cims-role="husband" title="Verify Husband's citizenship in CIMS, view record, or import into Husband fields">🔍 CIMS</button>
+                  </div>
                   <div class="field"><label>पति पहिलो नाम (NP)</label><input name="husbandFnameLoc" /></div>
                   <div class="field"><label>पति बिचको नाम (NP)</label><input name="husbandMnameLoc" /></div>
                   <div class="field"><label>पति थर (NP)</label><input name="husbandLnameLoc" /></div>
@@ -435,7 +443,10 @@
                   <div class="field"><label>Husband Mother Middle (EN)</label><input name="husbandMotherMnameEng" /></div>
                   <div class="field"><label>Husband Mother Last (EN)</label><input name="husbandMotherLnameEng" /></div>
 
-                  <div class="section-label">👰 Girl / Wife Details (दुलही / पत्नी)</div>
+                  <div class="section-label section-label-flex">
+                    <span>👰 Girl / Wife Details (दुलही / पत्नी)</span>
+                    <button type="button" class="person-cims-btn" data-cims-role="wife" title="Verify Wife's citizenship in CIMS, view record, or import into Wife fields">🔍 CIMS</button>
+                  </div>
                   <div class="field"><label>पत्नी पहिलो नाम (NP)</label><input name="wifeFnameLoc" /></div>
                   <div class="field"><label>पत्नी बिचको नाम (NP)</label><input name="wifeMnameLoc" /></div>
                   <div class="field"><label>पत्नी थर (NP)</label><input name="wifeLnameLoc" /></div>
@@ -516,7 +527,10 @@
                   <div class="field"><label>Tole/Village (EN)</label><input name="otherVillage" placeholder="Itahari-5" /></div>
                   <div class="field"><label>परिवार मूलीको जन्म दर्ता नं. (Birth ID)</label><input name="headBirthId" placeholder="खाली छोडेमा आफै बन्छ" /></div>
 
-                  <div class="section-label">👤 Household Head Details (परिवार मूली / सूचक)</div>
+                  <div class="section-label section-label-flex">
+                    <span>👤 Household Head Details (परिवार मूली / सूचक)</span>
+                    <button type="button" class="person-cims-btn" data-cims-role="head" title="Verify Household Head's citizenship in CIMS, view record, or import into Head fields">🔍 CIMS</button>
+                  </div>
                   <div class="field"><label>पहिलो नाम (NP)</label><input name="headFnameLoc" /></div>
                   <div class="field"><label>बिचको नाम (NP)</label><input name="headMnameLoc" /></div>
                   <div class="field"><label>थर (NP)</label><input name="headLnameLoc" /></div>
@@ -654,7 +668,10 @@
                 </div>
 
                 <div id="commonCitizenshipFields" class="span-2 fields-grid" style="display:contents;">
-                <div class="section-label">1. Citizenship & Identity (नागरिकता विवरण)</div>
+                <div class="section-label section-label-flex">
+                  <span>1. Citizenship & Identity (नागरिकता विवरण)</span>
+                  <button type="button" class="person-cims-btn" data-cims-role="applicant" title="Verify Applicant's citizenship in CIMS, view record, or import into Applicant fields">🔍 CIMS</button>
+                </div>
                 <div class="field">
                   <label>ना.प्र.नं. (Citizenship No.)</label>
                   <input name="citizenshipNo" />
@@ -1120,6 +1137,26 @@
 
         <div id="customCimsResult" style="display:none; margin-top:14px;"></div>
       </form>
+    </div>
+  </div>
+
+  <!-- Person-Specific CIMS View & Import Modal -->
+  <div class="modal-backdrop" id="personCimsModal" style="display:none;">
+    <div class="modal" style="max-width:620px;">
+      <div class="modal-header">
+        <h2 id="personCimsTitle">🏛️ Official CIMS Record</h2>
+        <button class="modal-close" id="closePersonCimsBtn">✕</button>
+      </div>
+      <div style="padding:14px 18px; max-height:72vh; overflow-y:auto;">
+        <div id="personCimsBody"></div>
+      </div>
+      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button type="button" class="btn btn-outline" id="recheckPersonCimsBtn">🔄 Re-Check CIMS</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="cancelPersonCimsBtn">Close</button>
+          <button type="button" class="btn btn-success" id="importPersonCimsBtn" style="display:none;">⬇️ Import to Form (फारममा भर्नुहोस्)</button>
+        </div>
+      </div>
     </div>
   </div>
 
