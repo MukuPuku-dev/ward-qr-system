@@ -651,6 +651,8 @@ async function processSubmission(id, opts = {}) {
                 const n = res.normalized;
                 cimsCheck[prefix] = {
                   verified: true,
+                  ok: true,
+                  normalized: n,
                   fullNameNe: n.fullNameNe,
                   fullNameEn: n.fullNameEn,
                   dobBs: n.dobBsRaw,
