@@ -1022,6 +1022,119 @@ function updatePersonCimsButtons(sub) {
       btn.textContent = '🔍 CIMS';
     }
   });
+  renderInlineCimsFieldBadges(sub);
+}
+
+function normalizeForCimsCompare(val) {
+  const nep = '०१२३४५६७८९';
+  return String(val || '')
+    .replace(/[०-९]/g, (ch) => String(nep.indexOf(ch)))
+    .replace(/[/.-]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function buildRoleCimsFieldMap(role, n) {
+  const map = {};
+  if (!n) return map;
+  const put = (fieldName, val) => {
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      map[fieldName] = String(val).trim();
+    }
+  };
+  if (role === 'applicant') {
+    put('citizenshipNo', n.matchedCitizenshipNo || n.citizenshipNo);
+    put('fullNameNp', n.fullNameNe);
+    put('fullNameEn', (n.fullNameEn || '').toUpperCase());
+    if (n.dobBsRaw || n.dobBs) put('dobBs', String(n.dobBsRaw || n.dobBs).replace(/-/g, '/'));
+    put('dobAd', n.dobAdRaw);
+    put('genderNp', n.genderNe);
+    put('genderEn', n.genderEn);
+    put('citizenshipTypeNp', n.citizenshipTypeNe);
+    put('permanentDistrictNp', n.districtNe);
+    put('permanentMunicipalityNp', n.localLevelNe);
+    put('permanentWardNoNp', n.ward);
+    put('fatherNameNp', n.fatherNameNe);
+    put('motherNameNp', n.motherNameNe);
+    put('spouseNameNp', n.spouseNameNe);
+  } else {
+    const neName = n.firstNameLoc ? { first: n.firstNameLoc, middle: n.middleNameLoc, last: n.lastNameLoc } : splitFullNameParts(n.fullNameNe);
+    const enName = n.firstNameEng ? { first: n.firstNameEng, middle: n.middleNameEng, last: n.lastNameEng } : splitFullNameParts(n.fullNameEn);
+    put(`${role}FnameLoc`, neName.first);
+    put(`${role}MnameLoc`, neName.middle);
+    put(`${role}LnameLoc`, neName.last);
+    put(`${role}FnameEng`, enName.first);
+    put(`${role}MnameEng`, enName.middle);
+    put(`${role}LnameEng`, enName.last);
+    put(`${role}DobYearLoc`, n.dobYearLoc);
+    put(`${role}DobMonthLoc`, n.dobMonthLoc);
+    put(`${role}DobDayLoc`, n.dobDayLoc);
+    put(`${role}CtzNo`, n.matchedCitizenshipNo || n.citizenshipNo);
+    if (role === 'wife') {
+      put('wifeDistrictNp', n.districtNe);
+      put('wifeMunicipalityNp', n.localLevelNe);
+      put('wifeWardNo', n.ward);
+    }
+    if (role === 'husband' || role === 'wife') {
+      const fNe = splitFullNameParts(n.fatherNameNe);
+      put(`${role}FatherFnameLoc`, fNe.first);
+      put(`${role}FatherMnameLoc`, fNe.middle);
+      put(`${role}FatherLnameLoc`, fNe.last);
+      const mNe = splitFullNameParts(n.motherNameNe);
+      put(`${role}MotherFnameLoc`, mNe.first);
+      put(`${role}MotherMnameLoc`, mNe.middle);
+      put(`${role}MotherLnameLoc`, mNe.last);
+    }
+  }
+  return map;
+}
+
+function renderInlineCimsFieldBadges(sub) {
+  const form = document.getElementById('editForm');
+  if (!form) return;
+
+  // Clear previous inline CIMS chips & diff highlights
+  form.querySelectorAll('.cims-field-chip').forEach((el) => el.remove());
+  form.querySelectorAll('.cims-diff-input').forEach((el) => el.classList.remove('cims-diff-input'));
+
+  const check = sub?.formData?.cimsCheck;
+  if (!check || typeof check !== 'object') return;
+
+  const combinedMap = {};
+  for (const role of Object.keys(PERSON_CIMS_META)) {
+    const norm = getCachedCimsForRole(sub, role);
+    if (!norm) continue;
+    Object.assign(combinedMap, buildRoleCimsFieldMap(role, norm));
+  }
+
+  for (const [fieldName, cimsVal] of Object.entries(combinedMap)) {
+    const input = form.elements.namedItem(fieldName);
+    if (!input || !input.closest) continue;
+    const fieldWrap = input.closest('.field');
+    if (!fieldWrap) continue;
+
+    const currentVal = String(input.value || '').trim();
+    const isMatch = currentVal !== '' && normalizeForCimsCompare(currentVal) === normalizeForCimsCompare(cimsVal);
+
+    const chip = document.createElement('div');
+    chip.className = `cims-field-chip ${isMatch ? 'match' : 'diff'}`;
+    if (isMatch) {
+      chip.textContent = `✓ CIMS: ${cimsVal}`;
+      chip.title = `Matches official CIMS record: ${cimsVal}`;
+    } else {
+      chip.textContent = `🏛️ CIMS: ${cimsVal} (click to use)`;
+      chip.title = `Differs from CIMS ("${cimsVal}"). Click to copy into this field.`;
+      input.classList.add('cims-diff-input');
+      chip.addEventListener('click', () => {
+        setFormFieldValue(fieldName, cimsVal);
+        renderInlineCimsFieldBadges(sub);
+      });
+    }
+
+    // Insert right before the input (between label and input, or right at top of field)
+    fieldWrap.insertBefore(chip, input);
+  }
 }
 
 function readRoleCimsQueryFromForm(role) {
@@ -1155,6 +1268,8 @@ function importCimsRecordToRole(role, n) {
   }
 
   document.getElementById('personCimsModal').style.display = 'none';
+  const curSub = state.submissions.find((s) => s.id === state.selectedId);
+  if (curSub) renderInlineCimsFieldBadges(curSub);
   showToast(`✓ Imported ${filled} field(s) from CIMS into ${PERSON_CIMS_META[role]?.label || role}! Click "💾 Save Edits" to persist.`);
 }
 
@@ -1250,6 +1365,12 @@ document.getElementById('importPersonCimsBtn')?.addEventListener('click', () => 
     importCimsRecordToRole(activePersonCimsState.role, activePersonCimsState.normalized);
   }
 });
+
+  // Re-evaluate inline CIMS match/diff badges live as staff edits any field
+  document.getElementById('editForm')?.addEventListener('input', () => {
+    const curSub = state.submissions.find((s) => s.id === state.selectedId);
+    if (curSub?.formData?.cimsCheck) renderInlineCimsFieldBadges(curSub);
+  });
 
 // Direct CIMS Citizenship Verification handler (checks all people in the submission)
 document.getElementById('cimsVerifyBtn').addEventListener('click', async () => {

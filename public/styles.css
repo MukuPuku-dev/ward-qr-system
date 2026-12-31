@@ -597,6 +597,45 @@ body.hide-queue.hide-photos .fields-grid {
   opacity: 0.6;
   cursor: wait;
 }
+
+/* Inline per-field CIMS comparison chips (shown right above matching inputs) */
+.cims-field-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 2px 6px;
+  border-radius: 5px;
+  margin-bottom: 2px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cims-field-chip.match {
+  background: #ecfdf5;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.cims-field-chip.diff {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.cims-field-chip.diff:hover {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+.field input.cims-diff-input,
+.field select.cims-diff-input {
+  border-color: #f59e0b !important;
+  background: #fffdf5 !important;
+}
 .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .field.span-2 { grid-column: 1 / -1; }
 .field label {
