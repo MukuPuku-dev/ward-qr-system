@@ -543,10 +543,14 @@ function buildBirthFillScript(rawFormData, precomputedAdOverride = null) {
     setBsDate('birthYearLoc', 'birthMonthLoc', 'birthDayLoc', d.birthYearLoc, d.birthMonthLoc, d.birthDayLoc, adMap.birth);
 
     selectOption('ddl_BirthSite', d.birthSiteNp || 'अस्पताल', '1');
+    const birthAddrLoc = d.hospitalNameLoc || d.birthAddressLoc || 'नेपाल';
+    const birthAddrEng = d.hospitalNameEng || d.birthAddressEng || 'Nepal';
+    setVal('BirthAddressLoc', birthAddrLoc);
+    setVal('BirthAddressEng', birthAddrEng);
     if ((d.birthSiteNp || 'अस्पताल').includes('अस्पताल')) {
       setTimeout(() => {
-        setVal('txtHospitalLoc', d.hospitalNameLoc);
-        setVal('txtHospitalEng', d.hospitalNameEng);
+        setVal('txtHospitalLoc', birthAddrLoc);
+        setVal('txtHospitalEng', birthAddrEng);
       }, 150);
     }
     selectOption('ddl_BirthHelper', d.birthHelperNp || 'डाक्टर', '4');
@@ -1321,8 +1325,8 @@ function buildBirthDirectPayload(rawD = {}, settings = {}, officialAd = {}) {
     ddl_BirthVDCMun: '10-102',
     birthWardNo: regWard,
     ddl_BirthWard: regWard,
-    BirthAddressLoc: s(d.hospitalNameLoc || d.birthAddressLoc),
-    BirthAddressEng: s(d.hospitalNameEng || d.birthAddressEng),
+    BirthAddressLoc: s(d.hospitalNameLoc || d.birthAddressLoc || 'नेपाल'),
+    BirthAddressEng: s(d.hospitalNameEng || d.birthAddressEng || 'Nepal'),
 
     // Compulsory-only rule: omit parents' marriage & grandfather/grandmother unless explicitly provided
     marriageRegNo: num(d.marriageRegNo),
@@ -1964,8 +1968,28 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
   );
   const marWardNo = nepaliToAsciiDigits(d.marriageWardNo || d.wifeWardNo || '') || (marVdcMunCd === '10-102' ? regWard : '');
 
+  // Bride's Permanent Address from her own citizenship (NOT the groom's/male's address!)
+  const wifePerDistrictCd = districtNameToCode(
+    d.wifeDistrictNp || d.wifeCtzIssueDistrictNp || '',
+    ''
+  );
+  const wifePerVdcMunCd = wifePerDistrictCd
+    ? await resolveVdcMunCodeViaDonidcr(
+      status.wsUrl,
+      wifePerDistrictCd,
+      d.wifeMunicipalityNp || '',
+      ''
+    )
+    : '';
+  const wifePerWardNo = nepaliToAsciiDigits(d.wifeWardNo || '');
+
   const payload = {
     isBacklog,
+    wifePerm: {
+      districtCd: wifePerDistrictCd,
+      vdcMunCd: wifePerVdcMunCd,
+      wardNo: wifePerWardNo
+    },
     backlog: {
       oldRegFormNo: nepaliToAsciiDigits(d.oldRegFormNo || ''),
       fiscalYear1: backlogFiscalYear,
@@ -2137,6 +2161,19 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
     const appCb = document.getElementById(p.applicantWho === 'wife' ? 'applicantWifeSelf' : 'applicantHusbandSelf');
     if (appCb && !appCb.checked) appCb.click();
     if (p.phone) setText('applicantHusbandInfo_applicantContactNo', p.phone);
+
+    // Bride's permanent address from her own citizenship (NOT the groom's address!)
+    if (p.wifePerm && p.wifePerm.districtCd) {
+      setSel('ddl_DistrictWife', 'wifePerDistrictCd', p.wifePerm.districtCd);
+      await wait(450);
+      if (p.wifePerm.vdcMunCd) {
+        setSel('ddl_VDCMunWife', 'wifePerVdcMunCd', p.wifePerm.vdcMunCd);
+        await wait(350);
+      }
+      if (p.wifePerm.wardNo) {
+        setSel('ddl_WardWife', 'wifePerWardNo', p.wifePerm.wardNo);
+      }
+    }
 
     // Backlog / Old Marriage Registration (पुरानो विवाह दर्ता — Is BackLog)
     if (p.isBacklog && p.backlog) {
@@ -2583,12 +2620,12 @@ function buildMarriageDirectPayload(d = {}, husBirthObj = {}, wifeBirthObj = {},
     wifeCtzIssueDistrictCd: wifeCtzDist,
     ddl_DistrictsIssueWife: wifeCtzDist,
     wifeNidNo: '',
-    wifePerDistrictCd: s(wb.birthDistrictCd || regDistCd),
-    ddl_DistrictWife: s(wb.birthDistrictCd || regDistCd),
-    wifePerVdcMunCd: s(wb.birthVdcMunCd || '10-102'),
-    ddl_VDCMunWife: s(wb.birthVdcMunCd || '10-102'),
-    wifePerWardNo: s(wb.birthWardNo || regWard),
-    ddl_WardWife: s(wb.birthWardNo || regWard),
+    wifePerDistrictCd: s(resolved.wifePerDistrictCd || wb.birthDistrictCd || regDistCd),
+    ddl_DistrictWife: s(resolved.wifePerDistrictCd || wb.birthDistrictCd || regDistCd),
+    wifePerVdcMunCd: s(resolved.wifePerVdcMunCd || wb.birthVdcMunCd || '10-102'),
+    ddl_VDCMunWife: s(resolved.wifePerVdcMunCd || wb.birthVdcMunCd || '10-102'),
+    wifePerWardNo: s(resolved.wifePerWardNo || wb.birthWardNo || regWard),
+    ddl_WardWife: s(resolved.wifePerWardNo || wb.birthWardNo || regWard),
     wifeGfatherMemberId: s(wb.gfatherMemberId),
     wifeGfatherDefinedCd: s(wb.gfatherMemberDefCd),
     wifeGfatherFnameLoc: s(wb.gfatherFnameLoc),
@@ -2775,7 +2812,11 @@ async function submitDonidcrMarriageDirect(d = {}, settings = {}, { dryRun = fal
       d.marriageDistrictCd || d.marriageDistrictNp || d.wifeDistrictNp || d.wifeCtzIssueDistrictNp || settings.officeDistrictNp || 'सुनसरी',
       regDistCd
     );
-    const [ad, marVdcMunCd] = await Promise.all([
+    const wifePerDistrictCd = districtNameToCode(
+      d.wifeDistrictNp || d.wifeCtzIssueDistrictNp || '',
+      ''
+    );
+    const [ad, marVdcMunCd, wifePerVdcMunCd] = await Promise.all([
       resolveBsDatesViaDonidcr(status.wsUrl, {
         reg: { y: num(d.regdtYearLoc) || today.year, m: pad2(d.regdtMonthLoc) || today.month, d: pad2(d.regdtDayLoc) || today.day },
         mar: { y: marY, m: marM, d: marD },
@@ -2789,9 +2830,24 @@ async function submitDonidcrMarriageDirect(d = {}, settings = {}, { dryRun = fal
         marDistrictCd,
         d.marriageVdcMunCd || d.marriageMunicipalityNp || d.wifeMunicipalityNp || '',
         marDistrictCd === regDistCd ? '10-102' : ''
-      )
+      ),
+      wifePerDistrictCd
+        ? resolveVdcMunCodeViaDonidcr(
+          status.wsUrl,
+          wifePerDistrictCd,
+          d.wifeMunicipalityNp || '',
+          ''
+        )
+        : Promise.resolve('')
     ]);
-    resolved = { ad, marDistrictCd, marVdcMunCd };
+    resolved = {
+      ad,
+      marDistrictCd,
+      marVdcMunCd,
+      wifePerDistrictCd,
+      wifePerVdcMunCd,
+      wifePerWardNo: num(d.wifeWardNo)
+    };
   }
 
   const payload = buildMarriageDirectPayload(
