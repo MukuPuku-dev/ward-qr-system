@@ -952,6 +952,44 @@ async function ensureDonidcrSession(settings = {}) {
 }
 
 // --- 1. DIRECT CIMS CITIZENSHIP VERIFICATION (/Common/GetDataFromCIMS) ---
+function buildCitizenshipCimsVariants(ctzNo) {
+  const base = String(ctzNo || '').trim().replace(/\s+/g, '');
+  if (!base) return [];
+  const seen = new Set();
+  const list = [];
+  const add = (v) => {
+    const clean = String(v || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      list.push(clean);
+    }
+  };
+
+  add(base);
+  // Swap '/' <-> '-'
+  if (base.includes('/')) add(base.replace(/\//g, '-'));
+  if (base.includes('-')) add(base.replace(/-/g, '/'));
+
+  // For multi-part numbers like 06-01-71-02712, try last separator as '/' (e.g. 06-01-71/02712)
+  if ((base.match(/-/g) || []).length >= 2) {
+    add(base.replace(/-([^-]+)$/, '/$1'));
+  }
+  if ((base.match(/\//g) || []).length >= 2) {
+    add(base.replace(/\/([^/]+)$/, '-$1'));
+  }
+
+  // Strip leading zeros on numeric segments (e.g. 061037/120131 -> 61037/120131 and 61037-120131)
+  const noLeadZero = base.replace(/(^|[/-])0+(\d)/g, '$1$2');
+  if (noLeadZero !== base) {
+    add(noLeadZero);
+    if (noLeadZero.includes('/')) add(noLeadZero.replace(/\//g, '-'));
+    if (noLeadZero.includes('-')) add(noLeadZero.replace(/-/g, '/'));
+  }
+
+  // Cap at 6 fast variants
+  return list.slice(0, 6);
+}
+
 async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict = '10' }, settings = {}, _retried = false) {
   const ctzNo = nepaliToAsciiDigits(String(citizenshipNo || '').trim()).replace(/\s+/g, '');
   const rawDtInput = nepaliToAsciiDigits(String(issueDateBs || '').trim()).replace(/[/.]/g, '-');
@@ -965,28 +1003,54 @@ async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict
     throw new Error('Citizenship No. and Issue Date (BS, e.g. 2070-03-22) are required for CIMS verification.');
   }
 
+  const variants = buildCitizenshipCimsVariants(ctzNo);
   const status = await ensureDonidcrSession(settings);
   const t0 = Date.now();
 
-  // Always run fetch() inside Chrome so it uses Chrome's TLS store & DONIDCR session cookies
+  // Always run fetch() inside Chrome so it uses Chrome's TLS store & DONIDCR session cookies.
+  // Automatically tries separator ('/' <-> '-') and leading-zero variants if exact match is not found!
   const raw = await evalInTab(status.wsUrl, `(async () => {
-    const params = new URLSearchParams({
-      citizenship_no: ${JSON.stringify(ctzNo)},
-      dob: '',
-      issue_district: ${JSON.stringify(dist)},
-      issue_date: ${JSON.stringify(rawDt)}
-    });
-    const r = await fetch('/Common/GetDataFromCIMS', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'X-Requested-With': 'XMLHttpRequest'
-      },
-      body: params.toString(),
-      credentials: 'include'
-    });
-    const text = await r.text();
-    return { status: r.status, finalUrl: r.url, text };
+    const variants = ${JSON.stringify(variants)};
+    let lastResult = { status: 0, finalUrl: '', text: '', triedVariant: variants[0] || '', triedCount: 0 };
+    for (let i = 0; i < variants.length; i++) {
+      const candidate = variants[i];
+      const params = new URLSearchParams({
+        citizenship_no: candidate,
+        dob: '',
+        issue_district: ${JSON.stringify(dist)},
+        issue_date: ${JSON.stringify(rawDt)}
+      });
+      const r = await fetch('/Common/GetDataFromCIMS', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: params.toString(),
+        credentials: 'include'
+      });
+      const text = await r.text();
+      lastResult = { status: r.status, finalUrl: r.url, text, triedVariant: candidate, triedCount: i + 1 };
+      if (/txtUsername|btnLogin|Please enter your username/i.test(text)) {
+        return lastResult;
+      }
+      try {
+        const first = JSON.parse(text);
+        const parsed = typeof first === 'string' ? JSON.parse(first) : first;
+        const ne = parsed?.cims?.ne || {};
+        const en = parsed?.cims?.en || {};
+        const hasData = Boolean(
+          String(ne.fulL_NAME || '').trim()
+          || String(en.fulL_NAME || '').trim()
+          || String(ne.dob || '').trim()
+          || String(en.dob || '').trim()
+        );
+        if (parsed?.statusmsg === 'OK' && parsed?.cims && hasData) {
+          return lastResult;
+        }
+      } catch {}
+    }
+    return lastResult;
   })()`);
 
   // Detect stale server cookie redirect to login page -> force fresh auto-login & retry once!
@@ -1037,7 +1101,9 @@ async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict
     const dobBs = splitDate(ne.dob);
     const dobAd = splitDate(en.dob);
     normalized = {
-      citizenshipNo: ctzNo,
+      citizenshipNo: raw?.triedVariant || ctzNo,
+      matchedCitizenshipNo: raw?.triedVariant || ctzNo,
+      triedVariantsCount: raw?.triedCount || 1,
       issueDateBs: rawDt,
       issueDistrictCd: dist,
       fullNameNe: ne.fulL_NAME || '',
