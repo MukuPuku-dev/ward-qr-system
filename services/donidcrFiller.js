@@ -953,8 +953,12 @@ async function ensureDonidcrSession(settings = {}) {
 
 // --- 1. DIRECT CIMS CITIZENSHIP VERIFICATION (/Common/GetDataFromCIMS) ---
 async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict = '10' }, settings = {}, _retried = false) {
-  const ctzNo = nepaliToAsciiDigits(String(citizenshipNo || '').trim());
-  const rawDt = nepaliToAsciiDigits(String(issueDateBs || '').trim()).replace(/\//g, '-');
+  const ctzNo = nepaliToAsciiDigits(String(citizenshipNo || '').trim()).replace(/\s+/g, '');
+  const rawDtInput = nepaliToAsciiDigits(String(issueDateBs || '').trim()).replace(/[/.]/g, '-');
+  const dtMatch = rawDtInput.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const rawDt = dtMatch
+    ? `${dtMatch[1]}-${dtMatch[2].padStart(2, '0')}-${dtMatch[3].padStart(2, '0')}`
+    : rawDtInput;
   const dist = districtNameToCode(issueDistrict || settings.officeDistrictNp || 'सुनसरी', '10');
 
   if (!ctzNo || !rawDt) {
