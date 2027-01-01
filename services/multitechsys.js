@@ -549,6 +549,209 @@ async function printMtsChalaniById(settings, id, signatoryName = '') {
   return { success: true, printHtml };
 }
 
+async function listMtsRecommendations(settings, filters = {}) {
+  const { cookie, csrf } = await getAuthenticatedCreatePage(settings);
+  const params = new URLSearchParams();
+  if (filters.fromDate) params.set('fromDate', String(filters.fromDate).replace(/\//g, '-'));
+  if (filters.toDate) params.set('toDate', String(filters.toDate).replace(/\//g, '-'));
+  if (filters.wardNumber) params.set('wardNumber', String(filters.wardNumber));
+
+  const res = await fetch(`${MTS_BASE}/superuser/recommendation/find-all`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'Cookie': cookie,
+      'X-CSRF-TOKEN': csrf,
+      'X-Requested-With': 'XMLHttpRequest',
+      'Referer': `${MTS_BASE}/superuser/recommendation`
+    },
+    body: params.toString()
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`MultiTechSys recommendations returned non-JSON (HTTP ${res.status}).`);
+  }
+  if (!json.success) {
+    throw new Error(json.message || 'Could not fetch online Recommendations list.');
+  }
+  let items = (Array.isArray(json.body) ? json.body : []).map((it) => {
+    const recommendationDateBs = adToBs(it.recommendationDate);
+    return {
+      ...it,
+      recommendationDateBs,
+      recommendationDateBsNp: asciiToNepaliDigits(recommendationDateBs)
+    };
+  });
+  const totalCount = items.length;
+  const q = String(filters.search || '').trim().toLowerCase();
+  const qNorm = nepaliToAsciiDigits(q).replace(/-/g, '/');
+  if (q) {
+    items = items.filter((it) => {
+      const hay = [
+        it.dispatchNumber,
+        it.personName,
+        it.recommendationType,
+        it.recommendationDate,
+        it.recommendationDateBs,
+        it.recommendationDateBsNp,
+        it.modifiedBy,
+        it.id
+      ].map((v) => String(v || '').toLowerCase()).join(' ');
+      const hayNorm = nepaliToAsciiDigits(hay).replace(/-/g, '/');
+      return hay.includes(q) || hayNorm.includes(qNorm);
+    });
+  }
+  const limit = Math.min(Math.max(Number(filters.limit) || 80, 10), 200);
+  return { success: true, totalCount, matchedCount: items.length, items: items.slice(0, limit) };
+}
+
+async function getMtsRecommendationForEdit(settings, id) {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) throw new Error('Recommendation ID is required.');
+  const { cookie } = await getAuthenticatedCreatePage(settings);
+  const res = await fetch(`${MTS_BASE}/superuser/recommendation/${encodeURIComponent(cleanId)}/edit`, {
+    headers: { 'Cookie': cookie, 'Referer': `${MTS_BASE}/superuser/recommendation` }
+  });
+  if (!res.ok) throw new Error(`Could not load Recommendation #${cleanId} (HTTP ${res.status}).`);
+  const html = await res.text();
+  if (isLoginHtml(html, res.url)) {
+    throw new Error('MultiTechSys session expired. Please try again.');
+  }
+
+  const formMatch = html.match(/<form[^>]*save-or-update[\s\S]*?<\/form>/i);
+  const formHtml = formMatch ? formMatch[0] : html;
+
+  const getInputVal = (name) => {
+    const m = formHtml.match(new RegExp(`<input[^>]*name=["']${name}["'][^>]*value=["']([^"']*)["']`, 'i'))
+      || formHtml.match(new RegExp(`<input[^>]*value=["']([^"']*)["'][^>]*name=["']${name}["']`, 'i'));
+    return m ? decodeHtmlEntities(m[1]).trim() : '';
+  };
+  const getSelectInfo = (name) => {
+    const selMatch = formHtml.match(new RegExp(`<select[^>]*name=["']${name}["'][^>]*>([\\s\\S]*?)<\\/select>`, 'i'));
+    if (!selMatch) return { value: '', label: '' };
+    const optMatch = selMatch[1].match(/<option[^>]*selected[^>]*value=["']([^"']*)["'][^>]*>([\s\S]*?)<\/option>/i)
+      || selMatch[1].match(/<option[^>]*value=["']([^"']*)["'][^>]*selected[^>]*>([\s\S]*?)<\/option>/i);
+    if (!optMatch) return { value: '', label: '' };
+    return {
+      value: decodeHtmlEntities(optMatch[1]).trim(),
+      label: decodeHtmlEntities(optMatch[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).trim()
+    };
+  };
+  const contentMatch = formHtml.match(/<textarea[^>]*name=["']content["'][^>]*>([\s\S]*?)<\/textarea>/i);
+  const content = contentMatch ? decodeHtmlEntities(contentMatch[1]) : '';
+  const prevFiles = [...formHtml.matchAll(/<input[^>]*name=["']previousFiles["'][^>]*value=["']([^"']*)["']/gi)]
+    .map((m) => decodeHtmlEntities(m[1]).trim())
+    .filter(Boolean);
+
+  const recType = getSelectInfo('recommendationTypeId');
+  const personInfo = getSelectInfo('personalInfoId');
+
+  return {
+    success: true,
+    record: {
+      id: getInputVal('id') || cleanId,
+      dispatchId: getInputVal('dispatchId'),
+      wardNumber: getInputVal('wardNumber') || '2',
+      recommendationTypeId: recType.value,
+      recommendationTypeLabel: recType.label,
+      personalInfoId: personInfo.value,
+      personNameLabel: personInfo.label,
+      textDate: getInputVal('textDate'),
+      content,
+      previousFiles: prevFiles
+    }
+  };
+}
+
+async function saveMtsRecommendation(settings, payload = {}) {
+  const { cookie: initialCookie, csrf } = await getAuthenticatedCreatePage(settings);
+  const fd = new FormData();
+  fd.set('_csrf', csrf);
+  fd.set('saveAndPrint', payload.saveAndPrint ? 'true' : '');
+  fd.set('id', String(payload.id || ''));
+  fd.set('dispatchId', String(payload.dispatchId || ''));
+  fd.set('wardNumber', String(payload.wardNumber || '2'));
+  fd.set('recommendationTypeId', String(payload.recommendationTypeId || ''));
+  fd.set('personalInfoId', String(payload.personalInfoId || ''));
+  fd.set('textDate', String(payload.textDate || '').replace(/\//g, '-'));
+  fd.set('content', String(payload.content || ''));
+  if (Array.isArray(payload.previousFiles)) {
+    for (const pf of payload.previousFiles) {
+      if (pf) fd.append('previousFiles', String(pf));
+    }
+  }
+
+  let cookie = initialCookie;
+  let res = await fetch(`${MTS_BASE}/superuser/recommendation/save-or-update`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'Cookie': cookie,
+      'X-CSRF-TOKEN': csrf,
+      'Referer': `${MTS_BASE}/superuser/recommendation/${encodeURIComponent(payload.id || '')}/edit`
+    },
+    body: fd
+  });
+  cookie = extractCookies(res, cookie);
+
+  let finalUrl = `${MTS_BASE}/superuser/recommendation/save-or-update`;
+  let hops = 0;
+  while ((res.status === 301 || res.status === 302 || res.status === 303) && hops < 5) {
+    const loc = res.headers.get('location');
+    if (!loc) break;
+    finalUrl = new URL(loc, MTS_ORIGIN).href;
+    res = await fetch(finalUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'Cookie': cookie }
+    });
+    cookie = extractCookies(res, cookie);
+    hops++;
+  }
+
+  cachedSession.cookie = cookie;
+  const html = await res.text();
+  if (isLoginHtml(html, finalUrl)) {
+    throw new Error('MultiTechSys session expired while saving recommendation. Please try again.');
+  }
+
+  const hasPrintSheet = /print-table-structure|print-sheet/i.test(html);
+  let printHtml = '';
+  if (hasPrintSheet) {
+    printHtml = injectSignatoryNameIntoPrintSign(absolutizeMtsUrls(html), payload.signatoryName);
+  } else if (payload.saveAndPrint && payload.id) {
+    const pr = await printMtsRecommendationById(settings, payload.id, payload.signatoryName);
+    printHtml = pr.printHtml || '';
+  }
+
+  return {
+    success: true,
+    finalUrl,
+    hasPrintSheet: Boolean(printHtml),
+    printHtml,
+    message: 'सिफारिस सफलतापूर्वक MultiTechSys मा अद्यावधिक भयो!'
+  };
+}
+
+async function printMtsRecommendationById(settings, id, signatoryName = '') {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) throw new Error('Recommendation ID is required.');
+  const { cookie } = await getAuthenticatedCreatePage(settings);
+  const res = await fetch(`${MTS_BASE}/superuser/recommendation/${encodeURIComponent(cleanId)}/print`, {
+    headers: { 'Cookie': cookie, 'Referer': `${MTS_BASE}/superuser/recommendation` }
+  });
+  if (!res.ok) throw new Error(`Could not load print sheet for Recommendation #${cleanId} (HTTP ${res.status}).`);
+  const html = await res.text();
+  if (isLoginHtml(html, res.url)) {
+    throw new Error('MultiTechSys session expired. Please try again.');
+  }
+  const printHtml = injectSignatoryNameIntoPrintSign(absolutizeMtsUrls(html), signatoryName);
+  return { success: true, printHtml };
+}
+
 async function evalInCdpTab(wsUrl, expression) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
@@ -692,5 +895,9 @@ module.exports = {
   listMtsChalanis,
   getMtsChalaniForEdit,
   printMtsChalaniById,
+  listMtsRecommendations,
+  getMtsRecommendationForEdit,
+  saveMtsRecommendation,
+  printMtsRecommendationById,
   openAndAutoLoginMtsBrowser
 };

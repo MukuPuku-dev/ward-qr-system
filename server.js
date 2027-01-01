@@ -61,6 +61,10 @@ const {
   listMtsChalanis,
   getMtsChalaniForEdit,
   printMtsChalaniById,
+  listMtsRecommendations,
+  getMtsRecommendationForEdit,
+  saveMtsRecommendation,
+  printMtsRecommendationById,
   openAndAutoLoginMtsBrowser
 } = require('./services/multitechsys');
 
@@ -1667,6 +1671,49 @@ app.get('/api/multitechsys/print/:id', async (req, res) => {
 app.post('/api/multitechsys/open-browser', async (req, res) => {
   try {
     const result = await openAndAutoLoginMtsBrowser(getSettings());
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/multitechsys/recommendations/list', async (req, res) => {
+  try {
+    const result = await listMtsRecommendations(getSettings(), req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/multitechsys/recommendations/edit/:id', async (req, res) => {
+  try {
+    const result = await getMtsRecommendationForEdit(getSettings(), req.params.id);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/multitechsys/recommendations/save', async (req, res) => {
+  try {
+    const s = getSettings();
+    const body = { ...(req.body || {}) };
+    if (!body.signatoryName && s.wardChairNameNp) {
+      body.signatoryName = s.wardChairNameNp;
+    }
+    const result = await saveMtsRecommendation(s, body);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/multitechsys/recommendations/print/:id', async (req, res) => {
+  try {
+    const s = getSettings();
+    const sigName = req.query.signatoryName || s.wardChairNameNp || '';
+    const result = await printMtsRecommendationById(s, req.params.id, sigName);
     res.json(result);
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
