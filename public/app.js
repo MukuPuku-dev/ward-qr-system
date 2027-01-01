@@ -1329,9 +1329,12 @@ async function openPersonCimsModal(role, forceFetch = false) {
       bodyEl.innerHTML = renderPersonCimsTableHtml(data.normalized);
       importBtn.style.display = 'inline-flex';
     } else {
+      const triedList = Array.isArray(data.triedVariants) && data.triedVariants.length > 0
+        ? data.triedVariants.join(', ')
+        : query.citizenshipNo;
       bodyEl.innerHTML = `<div style="background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:11px 13px; border-radius:8px; font-size:0.84rem;">
         ⚠️ माफ गर्नुहोस्। विवरण प्राप्त हुन सकेन। ('/' वा '-' र अङ्कहरू रुजु गरी पुनः प्रयास गर्नुहोस्।)<br/>
-        <span style="font-size:0.78rem; color:#7f1d1d;">Checked: ${escapeHtml(query.citizenshipNo)} · ${escapeHtml(query.issueDateBs)} · ${escapeHtml(query.issueDistrict)}</span>
+        <span style="font-size:0.77rem; color:#7f1d1d;">Auto-checked (${(data.triedVariants || [query.citizenshipNo]).length}): ${escapeHtml(triedList)} · ${escapeHtml(query.issueDateBs)} · ${escapeHtml(query.issueDistrict)}</span>
       </div>`;
       importBtn.style.display = 'none';
     }

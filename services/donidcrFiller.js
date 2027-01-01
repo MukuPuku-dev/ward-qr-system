@@ -956,9 +956,11 @@ async function ensureDonidcrSession(settings = {}) {
 }
 
 // --- 1. DIRECT CIMS CITIZENSHIP VERIFICATION (/Common/GetDataFromCIMS) ---
-function buildCitizenshipCimsVariants(ctzNo) {
-  const base = String(ctzNo || '').trim().replace(/\s+/g, '');
-  if (!base) return [];
+function buildCitizenshipCimsVariants(ctzNo, distCode = '') {
+  const raw = String(ctzNo || '').trim().replace(/\s+/g, '');
+  if (!raw) return [];
+  // Normalize stray punctuation (., \, _, –, —) into '/' and '-' as well
+  const base = raw.replace(/[–—]/g, '-');
   const seen = new Set();
   const list = [];
   const add = (v) => {
@@ -970,11 +972,18 @@ function buildCitizenshipCimsVariants(ctzNo) {
   };
 
   add(base);
+
+  // If user entered '.', '\', or '_' as separator, try both '/' and '-'
+  if (/[.\\_]/.test(base)) {
+    add(base.replace(/[.\\_]+/g, '/'));
+    add(base.replace(/[.\\_]+/g, '-'));
+  }
+
   // Swap '/' <-> '-'
   if (base.includes('/')) add(base.replace(/\//g, '-'));
   if (base.includes('-')) add(base.replace(/-/g, '/'));
 
-  // For multi-part numbers like 06-01-71-02712, try last separator as '/' (e.g. 06-01-71/02712)
+  // For multi-part numbers like 06-01-71-02712, try last separator as '/' or '-'
   if ((base.match(/-/g) || []).length >= 2) {
     add(base.replace(/-([^-]+)$/, '/$1'));
   }
@@ -982,7 +991,7 @@ function buildCitizenshipCimsVariants(ctzNo) {
     add(base.replace(/\/([^/]+)$/, '-$1'));
   }
 
-  // Strip leading zeros on numeric segments (e.g. 061037/120131 -> 61037/120131 and 61037-120131)
+  // Strip leading zeros on numeric segments (e.g. 061037/120131 -> 61037/120131, 61037-120131)
   const noLeadZero = base.replace(/(^|[/-])0+(\d)/g, '$1$2');
   if (noLeadZero !== base) {
     add(noLeadZero);
@@ -990,8 +999,18 @@ function buildCitizenshipCimsVariants(ctzNo) {
     if (noLeadZero.includes('-')) add(noLeadZero.replace(/-/g, '/'));
   }
 
-  // Cap at 6 fast variants
-  return list.slice(0, 6);
+  // Plain numeric citizenship number (no '/' or '-'): also try leading zero & district prefix
+  if (/^\d{3,7}$/.test(base)) {
+    if (!base.startsWith('0')) add(`0${base}`);
+    const dc = String(distCode || '').trim();
+    if (dc) {
+      add(`${dc}-${base}`);
+      add(`${dc}/${base}`);
+    }
+  }
+
+  // Cap at 8 fast variants (stops immediately on first match)
+  return list.slice(0, 8);
 }
 
 async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict = '10' }, settings = {}, _retried = false) {
@@ -1007,7 +1026,7 @@ async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict
     throw new Error('Citizenship No. and Issue Date (BS, e.g. 2070-03-22) are required for CIMS verification.');
   }
 
-  const variants = buildCitizenshipCimsVariants(ctzNo);
+  const variants = buildCitizenshipCimsVariants(ctzNo, dist);
   const status = await ensureDonidcrSession(settings);
   const t0 = Date.now();
 
@@ -1150,6 +1169,8 @@ async function verifyCimsWithDonidcr({ citizenshipNo, issueDateBs, issueDistrict
     status: raw?.status || 0,
     elapsedMs,
     statusmsg: parsed?.statusmsg || null,
+    triedVariants: variants,
+    triedCount: raw?.triedCount || variants.length,
     message: verified
       ? `Verified: ${normalized.fullNameNe || normalized.fullNameEn}`
       : 'No record returned by CIMS (older or unindexed citizenship — existing OCR/manual details kept intact).',
