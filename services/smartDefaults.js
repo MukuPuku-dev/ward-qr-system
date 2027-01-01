@@ -263,6 +263,34 @@ function bsToAd(y, m, d) {
   };
 }
 
+// Convert AD date string (YYYY-MM-DD or YYYY/MM/DD) to exact BS date string (YYYY/MM/DD)
+function adToBs(adDateStr) {
+  const raw = nepaliToAsciiDigits(String(adDateStr || '').trim());
+  const m = raw.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (!m) return '';
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  // If already a BS year (2050-2099), normalize to YYYY/MM/DD
+  if (y >= 2050 && y <= 2099) {
+    return `${y}/${String(mo).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+  }
+  const targetUtc = Date.UTC(y, mo - 1, d);
+  const baseAd = Date.UTC(1943, 3, 14); // 2000-01-01 BS === 1943-04-14 AD
+  let remaining = Math.round((targetUtc - baseAd) / 86400000);
+  if (remaining < 0) return '';
+  for (let yr = 2000; yr <= 2099; yr++) {
+    const months = BS_MONTH_DAYS[yr];
+    for (let idx = 0; idx < 12; idx++) {
+      if (remaining < months[idx]) {
+        return `${yr}/${String(idx + 1).padStart(2, '0')}/${String(remaining + 1).padStart(2, '0')}`;
+      }
+      remaining -= months[idx];
+    }
+  }
+  return '';
+}
+
 function todayBsApprox() {
   const now = new Date();
   const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -501,6 +529,7 @@ module.exports = {
   inferDemographics,
   withDemographicDefaults,
   bsToAd,
+  adToBs,
   todayBsApprox,
   computeFiscalYearFromBs,
   districtNameToCode,

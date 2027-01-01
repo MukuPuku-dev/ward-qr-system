@@ -8,6 +8,11 @@ const MTS_ORIGIN = 'https://multitechsys.com.np';
 const MTS_BASE = `${MTS_ORIGIN}/nps`;
 const DEBUG_BASE = 'http://127.0.0.1:9222';
 const { launchDebugBrowser } = require('./donidcrFiller');
+const { adToBs, nepaliToAsciiDigits } = require('./smartDefaults');
+
+function asciiToNepaliDigits(str) {
+  return String(str || '').replace(/[0-9]/g, (d) => '०१२३४५६७८९'[Number(d)]);
+}
 
 let cachedSession = {
   username: '',
@@ -425,9 +430,20 @@ async function listMtsChalanis(settings, filters = {}) {
   if (!json.success) {
     throw new Error(json.message || 'Could not fetch online Chalani list.');
   }
-  let items = Array.isArray(json.body) ? json.body : [];
+  let items = (Array.isArray(json.body) ? json.body : []).map((it) => {
+    const letterDateBs = adToBs(it.letterDate);
+    const dispatchDateBs = adToBs(it.dispatchDate);
+    return {
+      ...it,
+      letterDateBs,
+      dispatchDateBs,
+      letterDateBsNp: asciiToNepaliDigits(letterDateBs),
+      dispatchDateBsNp: asciiToNepaliDigits(dispatchDateBs)
+    };
+  });
   const totalCount = items.length;
   const q = String(filters.search || '').trim().toLowerCase();
+  const qNorm = nepaliToAsciiDigits(q).replace(/-/g, '/');
   if (q) {
     items = items.filter((it) => {
       const hay = [
@@ -439,9 +455,14 @@ async function listMtsChalanis(settings, filters = {}) {
         it.dispatchType,
         it.letterDate,
         it.dispatchDate,
+        it.letterDateBs,
+        it.dispatchDateBs,
+        it.letterDateBsNp,
+        it.dispatchDateBsNp,
         it.modifiedBy
       ].map((v) => String(v || '').toLowerCase()).join(' ');
-      return hay.includes(q);
+      const hayNorm = nepaliToAsciiDigits(hay).replace(/-/g, '/');
+      return hay.includes(q) || hayNorm.includes(qNorm);
     });
   }
   const limit = Math.min(Math.max(Number(filters.limit) || 60, 10), 200);
