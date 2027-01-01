@@ -60,7 +60,8 @@ const {
   submitMtsChalani,
   listMtsChalanis,
   getMtsChalaniForEdit,
-  printMtsChalaniById
+  printMtsChalaniById,
+  openAndAutoLoginMtsBrowser
 } = require('./services/multitechsys');
 
 ensureDirs();
@@ -1657,6 +1658,15 @@ app.get('/api/multitechsys/print/:id', async (req, res) => {
     const s = getSettings();
     const sigName = req.query.signatoryName || s.wardChairNameNp || '';
     const result = await printMtsChalaniById(s, req.params.id, sigName);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/multitechsys/open-browser', async (req, res) => {
+  try {
+    const result = await openAndAutoLoginMtsBrowser(getSettings());
     res.json(result);
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

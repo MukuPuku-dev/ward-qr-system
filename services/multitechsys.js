@@ -6,6 +6,8 @@
 
 const MTS_ORIGIN = 'https://multitechsys.com.np';
 const MTS_BASE = `${MTS_ORIGIN}/nps`;
+const DEBUG_BASE = 'http://127.0.0.1:9222';
+const { launchDebugBrowser } = require('./donidcrFiller');
 
 let cachedSession = {
   username: '',
@@ -526,11 +528,148 @@ async function printMtsChalaniById(settings, id, signatoryName = '') {
   return { success: true, printHtml };
 }
 
+async function evalInCdpTab(wsUrl, expression) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const id = Math.floor(Math.random() * 1e6);
+    const timer = setTimeout(() => {
+      try { ws.close(); } catch {}
+      reject(new Error('CDP evaluation timed out'));
+    }, 10000);
+    ws.addEventListener('open', () => {
+      ws.send(JSON.stringify({
+        id,
+        method: 'Runtime.evaluate',
+        params: { expression, returnByValue: true, awaitPromise: true }
+      }));
+    });
+    ws.addEventListener('message', (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data));
+        if (msg.id === id) {
+          clearTimeout(timer);
+          try { ws.close(); } catch {}
+          resolve(msg.result?.result?.value);
+        }
+      } catch {}
+    });
+    ws.addEventListener('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+async function openAndAutoLoginMtsBrowser(settings = {}) {
+  const targetUrl = `${MTS_BASE}/superuser/dispatch`;
+  const username = String(settings.mtsUsername || '').trim();
+  const password = String(settings.mtsPassword || '');
+
+  // 1. Ensure Chrome debug port 9222 is running
+  let tabs = null;
+  try {
+    const r = await fetch(`${DEBUG_BASE}/json`, { signal: AbortSignal.timeout(1500) });
+    if (r.ok) tabs = await r.json();
+  } catch {}
+
+  if (!Array.isArray(tabs)) {
+    await launchDebugBrowser(targetUrl);
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 600));
+      try {
+        const r = await fetch(`${DEBUG_BASE}/json`, { signal: AbortSignal.timeout(1500) });
+        if (r.ok) {
+          tabs = await r.json();
+          if (Array.isArray(tabs) && tabs.length > 0) break;
+        }
+      } catch {}
+    }
+  }
+
+  if (!Array.isArray(tabs)) {
+    throw new Error('Could not connect to Chrome debug port 9222.');
+  }
+
+  // 2. Reuse existing MultiTechSys tab or open a new one
+  let tab = tabs.find((t) => t.type === 'page' && String(t.url || '').includes('multitechsys.com.np'));
+  if (!tab) {
+    const created = await fetch(`${DEBUG_BASE}/json/new?${targetUrl}`, { method: 'PUT' });
+    if (created.ok) tab = await created.json();
+  }
+  if (!tab || !tab.webSocketDebuggerUrl) {
+    throw new Error('Could not open MultiTechSys tab in Chrome.');
+  }
+
+  try { await fetch(`${DEBUG_BASE}/json/activate/${tab.id}`); } catch {}
+
+  // 3. Wait for page load & auto-login if redirected to /superuser/login
+  let autoLoggedIn = false;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await new Promise((r) => setTimeout(r, 800));
+    try {
+      const state = await evalInCdpTab(tab.webSocketDebuggerUrl, `(() => {
+        const u = document.getElementById('username');
+        const p = document.getElementById('password');
+        const f = document.getElementById('formLogin');
+        if (u && p && f) {
+          return { onLogin: true, url: location.href };
+        }
+        return { onLogin: false, url: location.href, ready: document.readyState };
+      })()`);
+
+      if (state?.onLogin) {
+        if (!username || !password) {
+          return {
+            success: true,
+            autoLoggedIn: false,
+            message: 'MultiTechSys opened — please configure username & password in Settings for auto-login.'
+          };
+        }
+        await evalInCdpTab(tab.webSocketDebuggerUrl, `(() => {
+          const u = document.getElementById('username');
+          const p = document.getElementById('password');
+          const btn = document.querySelector('.btn-login') || document.querySelector('#formLogin button');
+          if (u && p) {
+            u.value = ${JSON.stringify(username)};
+            u.dispatchEvent(new Event('input', { bubbles: true }));
+            u.dispatchEvent(new Event('change', { bubbles: true }));
+            p.value = ${JSON.stringify(password)};
+            p.dispatchEvent(new Event('input', { bubbles: true }));
+            p.dispatchEvent(new Event('change', { bubbles: true }));
+            if (typeof proceedLogin === 'function' && btn) {
+              proceedLogin(btn);
+            } else if (btn) {
+              btn.click();
+            } else {
+              document.getElementById('formLogin')?.submit();
+            }
+          }
+          return true;
+        })()`);
+        autoLoggedIn = true;
+        break;
+      }
+      if (state?.url && state.url.includes('multitechsys.com.np/nps/superuser/') && !state.url.includes('login') && state.ready === 'complete') {
+        break;
+      }
+    } catch {}
+  }
+
+  return {
+    success: true,
+    autoLoggedIn,
+    message: autoLoggedIn
+      ? '✓ MultiTechSys Darta/Chalani opened & logged in automatically!'
+      : '✓ MultiTechSys Darta/Chalani opened in Chrome!'
+  };
+}
+
 module.exports = {
   MTS_BASE,
   previewMtsChalani,
   submitMtsChalani,
   listMtsChalanis,
   getMtsChalaniForEdit,
-  printMtsChalaniById
+  printMtsChalaniById,
+  openAndAutoLoginMtsBrowser
 };

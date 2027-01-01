@@ -2541,6 +2541,24 @@ if (loginForm) {
   });
 }
 
+document.getElementById('openMtsSiteBtn')?.addEventListener('click', async () => {
+  const btn = document.getElementById('openMtsSiteBtn');
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Opening...';
+  try {
+    const res = await fetch('/api/multitechsys/open-browser', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Could not open Darta/Chalani site');
+    showToast(data.message || '✓ Online Darta/Chalani opened!');
+  } catch (err) {
+    showToast(`❌ ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
+
 // Init
 (async function init() {
   try {
