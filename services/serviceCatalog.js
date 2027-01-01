@@ -165,15 +165,7 @@ const SERVICES = [
       { name: 'marriageDateBs', labelNp: 'विवाह भएको मिति (वि.सं. YYYY-MM-DD)', labelEn: 'Marriage Date (BS)', type: 'text', placeholder: 'उदा: 2082-11-15' },
       { name: 'marriageVillageLoc', labelNp: 'विवाह भएको स्थान (सामान्यतया दुलहीको ठेगाना)', labelEn: "Marriage Place (Bride's Address)", type: 'text', placeholder: 'दुलहीको ठेगाना (AI ले आफै भर्छ)' },
       { name: 'husbandBirthId', labelNp: 'दुलाहाको जन्म दर्ता नं. (भएमा)', labelEn: 'Husband Birth ID (optional)', type: 'text', placeholder: 'खाली छोडेमा आफै बन्छ' },
-      { name: 'wifeBirthId', labelNp: 'दुलहीको जन्म दर्ता नं. (भएमा)', labelEn: 'Wife Birth ID (optional)', type: 'text', placeholder: 'खाली छोडेमा आफै बन्छ' },
-      {
-        name: 'applicantWho',
-        labelNp: 'सूचक को हुनुहुन्छ?',
-        labelEn: 'Applicant',
-        type: 'select',
-        options: ['husband', 'wife'],
-        defaultValue: 'husband'
-      }
+      { name: 'wifeBirthId', labelNp: 'दुलहीको जन्म दर्ता नं. (भएमा)', labelEn: 'Wife Birth ID (optional)', type: 'text', placeholder: 'खाली छोडेमा आफै बन्छ' }
     ]
   },
   {
