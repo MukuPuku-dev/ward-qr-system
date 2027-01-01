@@ -229,26 +229,51 @@ function applyClientEditsOverPrefill(baseFd = {}, extra = {}, phone = '') {
     const m = String(dStr || '').trim().match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     return m ? { y: m[1], m: m[2].padStart(2, '0'), d: m[3].padStart(2, '0') } : null;
   };
+  const hasDevanagari = (s) => /[\u0900-\u097F]/.test(String(s || ''));
+  const hasLatin = (s) => /[A-Za-z]/.test(String(s || ''));
+  const fixPair = (obj, npKey, enKey) => {
+    const npVal = String(obj[npKey] || '').trim();
+    const enVal = String(obj[enKey] || '').trim();
+    if (npVal && enVal && hasLatin(npVal) && !hasDevanagari(npVal) && hasDevanagari(enVal) && !hasLatin(enVal)) {
+      obj[npKey] = enVal;
+      obj[enKey] = npVal;
+    }
+  };
   // Overlay any edited client fields
   for (const [k, v] of Object.entries(extra || {})) {
     if (k === 'prefillId' || v === undefined || v === null || v === '') continue;
     merged[k] = v;
   }
-  const cNp = splitName(extra.childFullNameNp);
-  if (cNp) { merged.firstNameLoc = cNp.first; merged.middleNameLoc = cNp.middle; merged.lastNameLoc = cNp.last; merged.fullNameNp = extra.childFullNameNp; }
-  const cEn = splitName(extra.childFullNameEn);
-  if (cEn) { merged.firstNameEng = cEn.first; merged.middleNameEng = cEn.middle; merged.lastNameEng = cEn.last; merged.fullNameEn = extra.childFullNameEn; }
-  const fNp = splitName(extra.fatherFullNameNp);
+  // Auto-fix swapped Nepali/English full names from client form before splitting
+  const extraCopy = { ...(extra || {}) };
+  fixPair(extraCopy, 'childFullNameNp', 'childFullNameEn');
+  fixPair(extraCopy, 'fatherFullNameNp', 'fatherFullNameEn');
+  fixPair(extraCopy, 'motherFullNameNp', 'motherFullNameEn');
+  fixPair(merged, 'childFullNameNp', 'childFullNameEn');
+  fixPair(merged, 'fatherFullNameNp', 'fatherFullNameEn');
+  fixPair(merged, 'motherFullNameNp', 'motherFullNameEn');
+
+  const cNp = splitName(extraCopy.childFullNameNp);
+  if (cNp) { merged.firstNameLoc = cNp.first; merged.middleNameLoc = cNp.middle; merged.lastNameLoc = cNp.last; merged.fullNameNp = extraCopy.childFullNameNp; }
+  const cEn = splitName(extraCopy.childFullNameEn);
+  if (cEn) { merged.firstNameEng = cEn.first; merged.middleNameEng = cEn.middle; merged.lastNameEng = cEn.last; merged.fullNameEn = extraCopy.childFullNameEn; }
+  const fNp = splitName(extraCopy.fatherFullNameNp);
   if (fNp) { merged.fatherFnameLoc = fNp.first; merged.fatherMnameLoc = fNp.middle; merged.fatherLnameLoc = fNp.last; }
-  const fEn = splitName(extra.fatherFullNameEn);
+  const fEn = splitName(extraCopy.fatherFullNameEn);
   if (fEn) { merged.fatherFnameEng = fEn.first; merged.fatherMnameEng = fEn.middle; merged.fatherLnameEng = fEn.last; }
-  const mNp = splitName(extra.motherFullNameNp);
+  const mNp = splitName(extraCopy.motherFullNameNp);
   if (mNp) { merged.motherFnameLoc = mNp.first; merged.motherMnameLoc = mNp.middle; merged.motherLnameLoc = mNp.last; }
-  const mEn = splitName(extra.motherFullNameEn);
+  const mEn = splitName(extraCopy.motherFullNameEn);
   if (mEn) { merged.motherFnameEng = mEn.first; merged.motherMnameEng = mEn.middle; merged.motherLnameEng = mEn.last; }
-  const gfNp = splitName(extra.grandfatherNameNp);
+  const gfNp = splitName(extraCopy.grandfatherNameNp);
   if (gfNp && (merged.serviceType === 'birth_registration' || merged.serviceType === 'birth_copy')) {
     merged.gfatherFnameLoc = gfNp.first; merged.gfatherMnameLoc = gfNp.middle; merged.gfatherLnameLoc = gfNp.last;
+  }
+  // Auto-fix any remaining swapped *Loc/*Eng or *Np/*En pairs in merged data
+  for (const k of Object.keys(merged)) {
+    if (/(?:Year|Month|Day|Date|Yr|Mon|Ward|No|Phone|Ctz|Reg)/i.test(k)) continue;
+    if (k.endsWith('Loc')) fixPair(merged, k, k.slice(0, -3) + 'Eng');
+    else if (k.endsWith('Np')) fixPair(merged, k, k.slice(0, -2) + 'En');
   }
   const cDob = splitDt(extra.childDobBs);
   if (cDob) { merged.birthYearLoc = cDob.y; merged.birthMonthLoc = cDob.m; merged.birthDayLoc = cDob.d; }

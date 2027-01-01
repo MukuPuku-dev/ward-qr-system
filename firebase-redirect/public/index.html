@@ -956,6 +956,36 @@
         if (el.value && el.value.trim()) extraInputs[el.dataset.extraName] = el.value.trim();
       });
 
+      // Auto-swap & validate Nepali vs English name fields
+      const hasDev = (s) => /[\u0900-\u097F]/.test(String(s || ''));
+      const hasLat = (s) => /[A-Za-z]/.test(String(s || ''));
+      for (const [npK, enK] of [
+        ['childFullNameNp', 'childFullNameEn'],
+        ['fatherFullNameNp', 'fatherFullNameEn'],
+        ['motherFullNameNp', 'motherFullNameEn']
+      ]) {
+        const npV = extraInputs[npK] || '';
+        const enV = extraInputs[enK] || '';
+        if (npV && enV && hasLat(npV) && !hasDev(npV) && hasDev(enV) && !hasLat(enV)) {
+          extraInputs[npK] = enV;
+          extraInputs[enK] = npV;
+          const npEl = document.querySelector(`[data-extra-name="${npK}"]`);
+          const enEl = document.querySelector(`[data-extra-name="${enK}"]`);
+          if (npEl) npEl.value = enV;
+          if (enEl) enEl.value = npV;
+        }
+        if (extraInputs[npK] && hasLat(extraInputs[npK])) {
+          errBox.textContent = '⚠️ कृपया नेपाली नाम नेपाली (देवनागरी) अक्षरमा मात्र लेख्नुहोस् (English अक्षर नलेख्नुहोस्)।';
+          errBox.style.display = 'block';
+          return;
+        }
+        if (extraInputs[enK] && hasDev(extraInputs[enK])) {
+          errBox.textContent = '⚠️ Please type the English name in English (A-Z) letters only (नेपाली अक्षर नलेख्नुहोस्)।';
+          errBox.style.display = 'block';
+          return;
+        }
+      }
+
       const hasAnyPhoto = Boolean(
         uploaded.frontPhoto || uploaded.backPhoto || uploaded.supportingPhoto || uploaded.parentsPhoto
         || uploaded.familyDocs.length || uploaded.photocopyFiles.length

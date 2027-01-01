@@ -330,6 +330,7 @@ function renderDetail(sub) {
   // Render AI Staff Insights & live readiness checklist
   renderStaffInsights(sub, fd);
   updatePersonCimsButtons(sub);
+  validateScriptFields();
 
   // Refresh preview iframe
   const iframe = document.getElementById('previewFrame');
@@ -862,8 +863,129 @@ document.getElementById('editServiceType').addEventListener('change', (e) => {
   if (sub) renderStaffInsights(sub, { ...(sub.formData || {}), ...collectFormValues() });
 });
 
-// Live-update Staff Insights readiness pills as staff edits fields
+// Live-update Staff Insights readiness pills & Nepali/English script check as staff edits fields
+const SCRIPT_SKIP_RE = /(?:Year|Month|Day|Date|Yr|Mon|Ward|No|Phone|Ctz|Reg|Id|Code|Cd)$/i;
+const HAS_DEVANAGARI_RE = /[\u0900-\u097F]/;
+const HAS_LATIN_RE = /[A-Za-z]/;
+
+function getExpectedFieldScript(name) {
+  if (!name || SCRIPT_SKIP_RE.test(name)) return null;
+  if (/(?:Loc|Np)$/.test(name)) return 'np';
+  if (/(?:Eng|En)$/.test(name)) return 'en';
+  return null;
+}
+
+function getPairedScriptFieldName(name) {
+  if (!name) return null;
+  if (name.endsWith('Loc')) return name.slice(0, -3) + 'Eng';
+  if (name.endsWith('Eng')) return name.slice(0, -3) + 'Loc';
+  if (name.endsWith('Np')) return name.slice(0, -2) + 'En';
+  if (name.endsWith('En')) return name.slice(0, -2) + 'Np';
+  return null;
+}
+
+function swapScriptPairOrGroup(elA, elB) {
+  if (!elA || !elB) return;
+  const form = document.getElementById('editForm');
+  const nameA = elA.name;
+  // If this is part of a First/Middle/Last name group (e.g. firstNameLoc/middleNameLoc/lastNameLoc or fatherFnameLoc/...), swap the whole group if any sibling is swapped
+  const groupMatch = nameA.match(/^(.*?)(firstName|middleName|lastName|Fname|Mname|Lname)(Loc|Eng)$/);
+  if (groupMatch && form) {
+    const prefix = groupMatch[1];
+    const parts = groupMatch[2].includes('Name')
+      ? ['firstName', 'middleName', 'lastName']
+      : ['Fname', 'Mname', 'Lname'];
+    for (const p of parts) {
+      const npEl = form.querySelector(`[name="${prefix}${p}Loc"]`);
+      const enEl = form.querySelector(`[name="${prefix}${p}Eng"]`);
+      if (npEl && enEl) {
+        const tmp = npEl.value;
+        npEl.value = enEl.value;
+        enEl.value = tmp;
+      }
+    }
+  } else {
+    const tmp = elA.value;
+    elA.value = elB.value;
+    elB.value = tmp;
+  }
+  validateScriptFields();
+  const sub = state.submissions.find((s) => s.id === state.selectedId);
+  if (sub) renderStaffInsights(sub, { ...(sub.formData || {}), ...collectFormValues() });
+  showToast('⇄ Swapped Nepali & English fields!');
+}
+
+function validateScriptFields() {
+  const form = document.getElementById('editForm');
+  if (!form) return [];
+  const issues = [];
+  const inputs = Array.from(form.querySelectorAll('input[name], textarea[name]'));
+  for (const el of inputs) {
+    const fieldWrap = el.closest('.field');
+    if (fieldWrap) {
+      const oldChip = fieldWrap.querySelector('.script-warn-chip');
+      if (oldChip) oldChip.remove();
+    }
+    el.classList.remove('script-warn-input');
+
+    if (el.type === 'hidden' || el.type === 'checkbox' || el.offsetParent === null) continue;
+    const expected = getExpectedFieldScript(el.name);
+    if (!expected) continue;
+    const val = String(el.value || '').trim();
+    if (!val) continue;
+
+    const wrongNp = expected === 'np' && HAS_LATIN_RE.test(val);
+    const wrongEn = expected === 'en' && HAS_DEVANAGARI_RE.test(val);
+    if (!wrongNp && !wrongEn) continue;
+
+    el.classList.add('script-warn-input');
+    issues.push({ el, name: el.name, expected });
+
+    if (fieldWrap) {
+      const chip = document.createElement('div');
+      chip.className = 'script-warn-chip';
+      const msg = document.createElement('span');
+      msg.textContent = wrongNp
+        ? '⚠️ नेपालीमा लेख्नुहोस् (English text)'
+        : '⚠️ Type in English (नेपाली अक्षर)';
+      chip.appendChild(msg);
+
+      const pairName = getPairedScriptFieldName(el.name);
+      const pairEl = pairName ? form.querySelector(`[name="${pairName}"]`) : null;
+      if (pairEl) {
+        const pairVal = String(pairEl.value || '').trim();
+        const pairIsOpposite = (wrongNp && HAS_DEVANAGARI_RE.test(pairVal))
+          || (wrongEn && HAS_LATIN_RE.test(pairVal));
+        if (pairIsOpposite) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'script-swap-btn';
+          btn.textContent = '⇄ Swap NP ↔ EN';
+          btn.onclick = () => swapScriptPairOrGroup(el, pairEl);
+          chip.appendChild(btn);
+        }
+      }
+      fieldWrap.appendChild(chip);
+    }
+  }
+  return issues;
+}
+
+function assertScriptFieldsValid() {
+  const issues = validateScriptFields();
+  if (issues.length === 0) return true;
+  const first = issues[0];
+  focusFieldByName(first.name);
+  showToast(
+    first.expected === 'np'
+      ? `⚠️ नेपाली फिल्डमा अंग्रेजी अक्षर भेटियो (${first.name}) — कृपया नेपालीमा सच्याउनुहोस् वा ⇄ Swap थिच्नुहोस्।`
+      : `⚠️ English field has Nepali text (${first.name}) — please fix or click ⇄ Swap.`
+  );
+  return false;
+}
+
 document.getElementById('editForm').addEventListener('input', () => {
+  validateScriptFields();
   const sub = state.submissions.find((s) => s.id === state.selectedId);
   if (sub) renderStaffInsights(sub, { ...(sub.formData || {}), ...collectFormValues() });
 });
@@ -969,6 +1091,7 @@ document.getElementById('donidcrBrowserBtn').addEventListener('click', async () 
 
 document.getElementById('autofillDonidcrBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
+  if (!assertScriptFieldsValid()) return;
   const btn = document.getElementById('autofillDonidcrBtn');
   btn.disabled = true;
   btn.textContent = '⚡ Filling DONIDCR...';
@@ -1418,6 +1541,7 @@ document.getElementById('cimsVerifyBtn').addEventListener('click', async () => {
 // 1-Shot Direct HTTP POST for Birth Registration
 document.getElementById('directPostBirthBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
+  if (!assertScriptFieldsValid()) return;
   if (!confirm('Submit this Birth Registration directly to DONIDCR via 1-Shot HTTP POST (~1-2s)?\n\nClick Cancel if you prefer "Auto-Fill Birth (Review)" first.')) {
     return;
   }
@@ -1462,6 +1586,7 @@ document.getElementById('fillDefaultParentDobsBtn').addEventListener('click', ()
 // Chained Marriage Registration Auto-Fill (pauses safely before Submit)
 document.getElementById('autofillMarriageBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
+  if (!assertScriptFieldsValid()) return;
   const btn = document.getElementById('autofillMarriageBtn');
   btn.disabled = true;
   btn.textContent = '💍 Filling Marriage...';
@@ -1487,6 +1612,7 @@ document.getElementById('autofillMarriageBtn').addEventListener('click', async (
 // 1-Click Direct Marriage Registration Submit
 document.getElementById('directSubmitMarriageBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
+  if (!assertScriptFieldsValid()) return;
   if (!confirm('Auto-resolve Birth IDs and submit this Marriage Registration directly to DONIDCR?\n\nClick Cancel if you prefer "Auto-Fill Marriage (Review)" first.')) {
     return;
   }
@@ -1515,6 +1641,7 @@ document.getElementById('directSubmitMarriageBtn').addEventListener('click', asy
 // 1-Click Direct Migration Registration Submit (Zero-UI Direct POST)
 document.getElementById('directSubmitMigrationBtn').addEventListener('click', async () => {
   if (!state.selectedId) return;
+  if (!assertScriptFieldsValid()) return;
   if (!confirm('Auto-resolve Household Head Birth ID and submit this Migration Registration directly to DONIDCR via 1-Shot HTTP POST?')) {
     return;
   }
