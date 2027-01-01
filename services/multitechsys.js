@@ -212,7 +212,7 @@ function buildDispatchFormData(payload, csrf, defaultLetterNo) {
   const isFree = payload.isFree !== false && !payload.receiptNumber;
   fd.append('_csrf', csrf);
   fd.append('saveAndPrint', payload.saveAndPrint ? '1' : '0');
-  fd.append('id', '');
+  fd.append('id', payload.id ? String(payload.id).trim() : '');
   fd.append('branchId', payload.branchId || '');
   fd.append('dispatchType', payload.dispatchType || 'चलानी');
   fd.append('letterNumber', payload.letterNumber || defaultLetterNo || '२०८३/८४');
@@ -241,7 +241,7 @@ function buildDispatchUrlParams(payload, csrf, defaultLetterNo) {
   const isFree = payload.isFree !== false && !payload.receiptNumber;
   params.set('_csrf', csrf);
   params.set('saveAndPrint', payload.saveAndPrint ? '1' : '0');
-  params.set('id', '');
+  params.set('id', payload.id ? String(payload.id).trim() : '');
   params.set('branchId', payload.branchId || '');
   params.set('dispatchType', payload.dispatchType || 'चलानी');
   params.set('letterNumber', payload.letterNumber || defaultLetterNo || '२०८३/८४');
@@ -383,8 +383,154 @@ async function submitMtsChalani(settings, payload) {
   };
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
+async function listMtsChalanis(settings, filters = {}) {
+  const { cookie, csrf } = await getAuthenticatedCreatePage(settings);
+  const params = new URLSearchParams();
+  if (filters.fromDate) params.set('fromDate', String(filters.fromDate).replace(/\//g, '-'));
+  if (filters.toDate) params.set('toDate', String(filters.toDate).replace(/\//g, '-'));
+  if (filters.wardNumber) params.set('wardNumber', String(filters.wardNumber));
+  if (filters.dispatchType) params.set('dispatchType', String(filters.dispatchType));
+
+  const res = await fetch(`${MTS_BASE}/superuser/dispatch/find-all`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'Cookie': cookie,
+      'X-CSRF-TOKEN': csrf,
+      'X-Requested-With': 'XMLHttpRequest',
+      'Referer': `${MTS_BASE}/superuser/dispatch`
+    },
+    body: params.toString()
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`MultiTechSys list returned non-JSON (HTTP ${res.status}).`);
+  }
+  if (!json.success) {
+    throw new Error(json.message || 'Could not fetch online Chalani list.');
+  }
+  let items = Array.isArray(json.body) ? json.body : [];
+  const totalCount = items.length;
+  const q = String(filters.search || '').trim().toLowerCase();
+  if (q) {
+    items = items.filter((it) => {
+      const hay = [
+        it.dispatchNumber,
+        it.subject,
+        it.receiverName,
+        it.receiverAddress,
+        it.receiptNumber,
+        it.dispatchType,
+        it.letterDate,
+        it.dispatchDate,
+        it.modifiedBy
+      ].map((v) => String(v || '').toLowerCase()).join(' ');
+      return hay.includes(q);
+    });
+  }
+  const limit = Math.min(Math.max(Number(filters.limit) || 60, 10), 200);
+  return { success: true, totalCount, matchedCount: items.length, items: items.slice(0, limit) };
+}
+
+async function getMtsChalaniForEdit(settings, id) {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) throw new Error('Chalani ID is required.');
+  const { cookie } = await getAuthenticatedCreatePage(settings);
+  const res = await fetch(`${MTS_BASE}/superuser/dispatch/${encodeURIComponent(cleanId)}/edit`, {
+    headers: { 'Cookie': cookie, 'Referer': `${MTS_BASE}/superuser/dispatch` }
+  });
+  if (!res.ok) throw new Error(`Could not load Chalani #${cleanId} (HTTP ${res.status}).`);
+  const html = await res.text();
+  if (isLoginHtml(html, res.url)) {
+    throw new Error('MultiTechSys session expired. Please try again.');
+  }
+
+  const getInputVal = (name) => {
+    const m = html.match(new RegExp(`<input[^>]*name=["']${name}["'][^>]*value=["']([^"']*)["']`, 'i'))
+      || html.match(new RegExp(`<input[^>]*value=["']([^"']*)["'][^>]*name=["']${name}["']`, 'i'));
+    return m ? decodeHtmlEntities(m[1]).trim() : '';
+  };
+  const getSelectVal = (name) => {
+    const selMatch = html.match(new RegExp(`<select[^>]*name=["']${name}["'][^>]*>([\\s\\S]*?)<\\/select>`, 'i'));
+    if (!selMatch) return '';
+    const optMatch = selMatch[1].match(/<option[^>]*selected[^>]*value=["']([^"']*)["']/i)
+      || selMatch[1].match(/<option[^>]*value=["']([^"']*)["'][^>]*selected/i);
+    return optMatch ? decodeHtmlEntities(optMatch[1]).trim() : '';
+  };
+  const getTextareaVal = (name) => {
+    const m = html.match(new RegExp(`<textarea[^>]*name=["']${name}["'][^>]*>([\\s\\S]*?)<\\/textarea>`, 'i'));
+    return m ? decodeHtmlEntities(m[1]).trim() : '';
+  };
+  const isChecked = (name) => {
+    const m = html.match(new RegExp(`<input[^>]*name=["']${name}["'][^>]*>`, 'i'));
+    return Boolean(m && /\bchecked\b/i.test(m[0]));
+  };
+
+  const receiptNumber = getInputVal('receiptNumber');
+  const onlineTransactionNumber = getInputVal('onlineTransactionNumber');
+  const receiptRemarks = getTextareaVal('receiptRemarks');
+  const isFree = !receiptNumber || /निशुल्क/i.test(receiptRemarks);
+
+  return {
+    success: true,
+    record: {
+      id: cleanId,
+      branchId: getSelectVal('branchId'),
+      dispatchType: getSelectVal('dispatchType') || 'चलानी',
+      letterNumber: getInputVal('letterNumber') || '२०८३/८४',
+      textLetterDate: getInputVal('textLetterDate'),
+      receiptNumber,
+      onlineTransactionNumber,
+      receiptRemarks: receiptRemarks || (isFree ? 'निशुल्क' : ''),
+      isFree,
+      receiverName: getInputVal('receiverName'),
+      receiverAddress: getInputVal('receiverAddress'),
+      subject: getInputVal('subject'),
+      postNo: getInputVal('postNo'),
+      bodhartha: getInputVal('bodhartha'),
+      certifyingAuthority: getSelectVal('certifyingAuthority') || 'वडा अध्यक्ष',
+      englishDispatch: isChecked('englishDispatch'),
+      toWhomConcern: isChecked('toWhomConcern'),
+      remarks: getTextareaVal('remarks')
+    }
+  };
+}
+
+async function printMtsChalaniById(settings, id, signatoryName = '') {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) throw new Error('Chalani ID is required.');
+  const { cookie } = await getAuthenticatedCreatePage(settings);
+  const res = await fetch(`${MTS_BASE}/superuser/dispatch/${encodeURIComponent(cleanId)}/print`, {
+    headers: { 'Cookie': cookie, 'Referer': `${MTS_BASE}/superuser/dispatch` }
+  });
+  if (!res.ok) throw new Error(`Could not load print sheet for Chalani #${cleanId} (HTTP ${res.status}).`);
+  const html = await res.text();
+  if (isLoginHtml(html, res.url)) {
+    throw new Error('MultiTechSys session expired. Please try again.');
+  }
+  const printHtml = injectSignatoryNameIntoPrintSign(absolutizeMtsUrls(html), signatoryName);
+  return { success: true, printHtml };
+}
+
 module.exports = {
   MTS_BASE,
   previewMtsChalani,
-  submitMtsChalani
+  submitMtsChalani,
+  listMtsChalanis,
+  getMtsChalaniForEdit,
+  printMtsChalaniById
 };

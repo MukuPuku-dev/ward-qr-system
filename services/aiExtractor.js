@@ -1545,6 +1545,24 @@ async function extractCitizenshipData({ frontImagePath, backImagePath, supportin
       directBirth.confidenceNotes = '⚡ Direct Client Entry (No parent citizenship photos uploaded) — AI skipped (0 API calls). Review & Auto-Fill!';
       return directBirth;
     }
+    // NEVER fill fake demo person names when REAL photos were uploaded and API key is simply missing on this PC!
+    if (imagePaths.length > 0 && provider !== 'demo') {
+      const missingKeyMsg = '⚠️ AI API Key is not configured on this PC! Open ⚙️ Settings, paste your Gemini/OpenAI API Key, click Save, then click 🔄 Re-Analyze AI.';
+      const blankRaw = {
+        confidenceNotes: missingKeyMsg,
+        missingFields: ['API Key not set in Settings on this PC'],
+        documentQuality: 'fair',
+        recommendedAction: 'यो कम्प्युटरको ⚙️ Settings मा Gemini API Key राखी Save गर्नुहोस् र 🔄 Re-Analyze AI थिच्नुहोस् ।'
+      };
+      if (isBirthReg) return buildBirthRegistrationData(blankRaw, userHints, settings, false, false);
+      if (isBirthCopy) return buildBirthRegistrationData(blankRaw, userHints, settings, false, true);
+      if (isMarriageReg) return buildMarriageRegistrationData(blankRaw, userHints, settings, false);
+      if (isMigrationReg) return buildMigrationRegistrationData(blankRaw, userHints, settings, false);
+      if (isEngRel) return buildEnglishRelationshipData(blankRaw, userHints, settings, false, false);
+      if (isNepRel) return buildNepaliRelationshipData(blankRaw, userHints, settings, false, false);
+      return buildNormalizedData(blankRaw, userHints, settings, false);
+    }
+
     if (isBirthReg) return getDemoBirthRegistration(userHints, settings);
     if (isBirthCopy) return getDemoBirthCopy(userHints, settings);
     if (isMarriageReg) return getDemoMarriageRegistration(userHints, settings);

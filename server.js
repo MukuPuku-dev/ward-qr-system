@@ -57,7 +57,10 @@ const {
 } = require('./services/auth');
 const {
   previewMtsChalani,
-  submitMtsChalani
+  submitMtsChalani,
+  listMtsChalanis,
+  getMtsChalaniForEdit,
+  printMtsChalaniById
 } = require('./services/multitechsys');
 
 ensureDirs();
@@ -1631,6 +1634,35 @@ app.post('/api/multitechsys/submit', async (req, res) => {
   }
 });
 
+app.post('/api/multitechsys/list', async (req, res) => {
+  try {
+    const result = await listMtsChalanis(getSettings(), req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/multitechsys/edit/:id', async (req, res) => {
+  try {
+    const result = await getMtsChalaniForEdit(getSettings(), req.params.id);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/multitechsys/print/:id', async (req, res) => {
+  try {
+    const s = getSettings();
+    const sigName = req.query.signatoryName || s.wardChairNameNp || '';
+    const result = await printMtsChalaniById(s, req.params.id, sigName);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Delete submission
 app.delete('/api/submissions/:id', (req, res) => {
   const ok = deleteSubmission(req.params.id);
@@ -1648,6 +1680,7 @@ function startOfficeFirebaseSync() {
     uploadsDir: UPLOADS_DIR,
     onStatusChange: (st) => broadcast('firebase_sync_updated', st),
     onSubmissionReceived: async ({
+      shortRef,
       serviceType,
       phone,
       extraInputs,
@@ -1663,6 +1696,7 @@ function startOfficeFirebaseSync() {
       const submission = {
         id,
         tokenNumber,
+        shortRef: shortRef || ('W2-' + id.slice(0, 4).toUpperCase()),
         serviceType,
         serviceTitleNp: getServiceById(serviceType).titleNp,
         status: serviceType === 'photocopy' ? 'printing' : 'analyzing',

@@ -129,6 +129,7 @@ async function processFirebaseQueueOnce({ dbUrl, uploadsDir, onSubmissionReceive
 
         const createdSub = await onSubmissionReceived({
           fbId,
+          shortRef: item.shortRef || ('W2-' + String(fbId).slice(0, 4).toUpperCase()),
           serviceType: item.serviceType || 'citizenship_copy',
           phone: item.phone || '',
           extraInputs: item.extraInputs || {},

@@ -177,7 +177,7 @@ function renderQueue() {
     const citNo = sub.formData?.citizenshipNo ? `ना.प्र.नं. ${sub.formData.citizenshipNo}` : 'Analyzing photo...';
     div.innerHTML = `
       <div class="qi-top">
-        <span class="qi-token">#${String(sub.tokenNumber).padStart(3, '0')} · ${svc.icon} ${escapeHtml(svc.titleNp)}</span>
+        <span class="qi-token">#${String(sub.tokenNumber).padStart(3, '0')}${sub.shortRef ? ` · ${escapeHtml(sub.shortRef)}` : ''} · ${svc.icon} ${escapeHtml(svc.titleNp)}</span>
         <span class="status-badge status-${sub.status}">${statusLabel(sub.status)}</span>
       </div>
       <div class="qi-name">${escapeHtml(name)}</div>
@@ -207,7 +207,7 @@ function selectSubmission(id) {
 }
 
 function renderDetail(sub) {
-  document.getElementById('detailToken').textContent = `#${String(sub.tokenNumber).padStart(3, '0')}`;
+  document.getElementById('detailToken').textContent = `#${String(sub.tokenNumber).padStart(3, '0')}${sub.shortRef ? ` · ${sub.shortRef}` : ''}`;
   const detailChildNp = [sub.formData?.firstNameLoc, sub.formData?.middleNameLoc, sub.formData?.lastNameLoc].filter(Boolean).join(' ');
   const detailChildEn = [sub.formData?.firstNameEng, sub.formData?.middleNameEng, sub.formData?.lastNameEng].filter(Boolean).join(' ');
   document.getElementById('detailName').textContent =
