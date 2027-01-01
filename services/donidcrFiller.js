@@ -2041,8 +2041,8 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
     marAd,
     hus: {
       ...hus,
-      educationCd: mapEducationToCd(d.husbandEducationNp, husDemo.educationCd),
-      occupationCd: husDemo.occupationCd,
+      educationCd: d.husbandEducationNp ? mapEducationToCd(d.husbandEducationNp, '') : '',
+      occupationCd: String(d.husbandOccupationCd || d.husbandOccupationNp || '').trim(),
       religionCd: mapReligionToCd(d.religionNp || husDemo.religionCd),
       motherTongueCd: husDemo.motherTongueCd,
       casteCd: husDemo.casteCd
@@ -2050,8 +2050,8 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
     husCtzAd,
     wife: {
       ...wife,
-      educationCd: mapEducationToCd(d.wifeEducationNp, wifeDemo.educationCd),
-      occupationCd: wifeDemo.occupationCd,
+      educationCd: d.wifeEducationNp ? mapEducationToCd(d.wifeEducationNp, '') : '',
+      occupationCd: String(d.wifeOccupationCd || d.wifeOccupationNp || '').trim(),
       religionCd: mapReligionToCd(d.religionNp || wifeDemo.religionCd),
       motherTongueCd: wifeDemo.motherTongueCd,
       casteCd: wifeDemo.casteCd
@@ -2143,8 +2143,8 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
     setText('husCtzNo', p.hus.ctzNo);
     setBsDatePair('husCtzIssueYrLoc', 'husCtzIssueMonLoc', 'husCtzIssueDayLoc', p.hus.ctzIssueYearLoc, p.hus.ctzIssueMonthLoc, p.hus.ctzIssueDayLoc, p.husCtzAd, 'husCtzIssueYear', 'husCtzIssueMonth', 'husCtzIssueDay');
     setText('husCtzIssueDistrictCd', p.hus.ctzIssueDistrictCd);
-    setSel('ddl_EducationHusband', 'husEducationCd', p.hus.educationCd);
-    setSel('ddl_OccupationHusband', 'husOccupationCd', p.hus.occupationCd);
+    if (p.hus.educationCd) setSel('ddl_EducationHusband', 'husEducationCd', p.hus.educationCd);
+    if (p.hus.occupationCd) setSel('ddl_OccupationHusband', 'husOccupationCd', p.hus.occupationCd);
     setSel('ddl_ReligionHusband', 'husReligionCd', p.hus.religionCd);
     setSel('ddl_MotherTongueHusband', 'husMotherTongueCd', p.hus.motherTongueCd);
     if (!document.getElementById('txt_HusbandCasteCd')?.value) {
@@ -2162,8 +2162,8 @@ async function fillDonidcrMarriageForm(d = {}, settings = {}, { submitForm = fal
     setText('wifeCtzNo', p.wife.ctzNo);
     setBsDatePair('wifeCtzIssueYrLoc', 'wifeCtzIssueMonLoc', 'wifeCtzIssueDayLoc', p.wife.ctzIssueYearLoc, p.wife.ctzIssueMonthLoc, p.wife.ctzIssueDayLoc, p.wifeCtzAd, 'wifeCtzIssueYear', 'wifeCtzIssueMonth', 'wifeCtzIssueDay');
     setText('wifeCtzIssueDistrictCd', p.wife.ctzIssueDistrictCd);
-    setSel('ddl_EducationWife', 'wifeEducationCd', p.wife.educationCd);
-    setSel('ddl_OccupationWife', 'wifeOccupationCd', p.wife.occupationCd);
+    if (p.wife.educationCd) setSel('ddl_EducationWife', 'wifeEducationCd', p.wife.educationCd);
+    if (p.wife.occupationCd) setSel('ddl_OccupationWife', 'wifeOccupationCd', p.wife.occupationCd);
     setSel('ddl_ReligionWife', 'wifeReligionCd', p.wife.religionCd);
     setSel('ddl_MotherTongueWife', 'wifeMotherTongueCd', p.wife.motherTongueCd);
     if (!document.getElementById('txt_WifeCasteCd')?.value) {
@@ -2464,8 +2464,10 @@ function buildMarriageDirectPayload(d = {}, husBirthObj = {}, wifeBirthObj = {},
   const wifeRelCd = mapReligionToCd(wb.fatherReligionCd || d.religionNp || wifeDemo.religionCd);
   const husCasteCd = s(hb.casteCd || husDemo.casteCd || '0');
   const wifeCasteCd = s(wb.casteCd || wifeDemo.casteCd || '0');
-  const husEduCd = mapEducationToCd(d.husbandEducationNp, husDemo.educationCd);
-  const wifeEduCd = mapEducationToCd(d.wifeEducationNp, wifeDemo.educationCd);
+  const husEduCd = d.husbandEducationNp ? mapEducationToCd(d.husbandEducationNp, '') : '';
+  const wifeEduCd = d.wifeEducationNp ? mapEducationToCd(d.wifeEducationNp, '') : '';
+  const husOccCd = s(d.husbandOccupationCd || d.husbandOccupationNp);
+  const wifeOccCd = s(d.wifeOccupationCd || d.wifeOccupationNp);
 
   const husApp = d.applicantWho !== 'wife';
   const wifeApp = d.applicantWho === 'wife' || d.applicantWho === 'both' || !d.applicantWho;
@@ -2543,8 +2545,8 @@ function buildMarriageDirectPayload(d = {}, husBirthObj = {}, wifeBirthObj = {},
     ddl_PrevMaritalStatusHusband: '1',
     husEducationCd: husEduCd,
     ddl_EducationHusband: husEduCd,
-    husOccupationCd: husDemo.occupationCd,
-    ddl_OccupationHusband: husDemo.occupationCd,
+    husOccupationCd: husOccCd,
+    ddl_OccupationHusband: husOccCd,
     husReligionCd: husRelCd,
     ddl_ReligionHusband: husRelCd,
     husCasteCd: husCasteCd,
@@ -2622,8 +2624,8 @@ function buildMarriageDirectPayload(d = {}, husBirthObj = {}, wifeBirthObj = {},
     ddl_PrevMaritalStatusWife: '1',
     wifeEducationCd: wifeEduCd,
     ddl_EducationWife: wifeEduCd,
-    wifeOccupationCd: wifeDemo.occupationCd,
-    ddl_OccupationWife: wifeDemo.occupationCd,
+    wifeOccupationCd: wifeOccCd,
+    ddl_OccupationWife: wifeOccCd,
     wifeReligionCd: wifeRelCd,
     ddl_ReligionWife: wifeRelCd,
     wifeCasteCd: wifeCasteCd,
