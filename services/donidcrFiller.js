@@ -3208,6 +3208,7 @@ module.exports = {
   fillDonidcrBirthForm,
   verifyCimsWithDonidcr,
   fetchMarriageDetailFromDonidcr,
+  fetchBirthDetailFromMember,
   buildBirthDirectPayload,
   submitDonidcrBirthDirect,
   fillDonidcrMarriageForm,

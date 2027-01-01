@@ -346,10 +346,48 @@ const DISTRICT_CODE_MAP = {
   'बारा': '33', 'bara': '33',
   'पर्सा': '34', 'parsa': '34',
   'चितवन': '35', 'chitwan': '35',
+  'गोरखा': '36', 'gorkha': '36',
+  'लमजुङ': '37', 'लमजुङ्ग': '37', 'lamjung': '37',
+  'तनहुँ': '38', 'तनहु': '38', 'tanahun': '38', 'tanahu': '38',
+  'स्याङ्जा': '39', 'स्याङजा': '39', 'syangja': '39',
   'कास्की': '40', 'kaski': '40',
-  'रुपन्देही': '49', 'rupandehi': '49',
-  'बाँके': '57', 'banke': '57',
-  'कैलाली': '71', 'kailali': '71'
+  'मनाङ': '41', 'manang': '41',
+  'मुस्ताङ': '42', 'mustang': '42',
+  'म्याग्दी': '43', 'myagdi': '43',
+  'पर्वत': '44', 'parbat': '44',
+  'बागलुङ': '45', 'बाग्लुङ': '45', 'baglung': '45',
+  'गुल्मी': '46', 'gulmi': '46',
+  'पाल्पा': '47', 'palpa': '47',
+  'नवलपरासी (बर्दघाट सुस्ता पश्चिम)': '48', 'नवलपरासी (ब.सु.पश्चिम)': '48', 'नवलपरासी पश्चिम': '48', 'परासी': '48', 'nawalparasi west': '48', 'parasi': '48',
+  'रुपन्देही': '49', 'रूपन्देही': '49', 'rupandehi': '49',
+  'कपिलवस्तु': '50', 'kapilvastu': '50', 'kapilbastu': '50',
+  'अर्घाखाँची': '51', 'अर्घाखांची': '51', 'arghakhanchi': '51',
+  'प्यूठान': '52', 'प्युठान': '52', 'pyuthan': '52',
+  'रोल्पा': '53', 'rolpa': '53',
+  'रुकुम (पश्चिम भाग)': '54', 'रुकुम पश्चिम': '54', 'पश्चिम रुकुम': '54', 'rukum west': '54',
+  'सल्यान': '55', 'salyan': '55',
+  'दाङ': '56', 'दाङ्ग': '56', 'dang': '56',
+  'बाँके': '57', 'बांके': '57', 'banke': '57',
+  'बर्दिया': '58', 'bardiya': '58', 'bardia': '58',
+  'सुर्खेत': '59', 'surkhet': '59',
+  'दैलेख': '60', 'dailekh': '60',
+  'जाजरकोट': '61', 'jajarkot': '61',
+  'डोल्पा': '62', 'dolpa': '62',
+  'जुम्ला': '63', 'jumla': '63',
+  'कालिकोट': '64', 'kalikot': '64',
+  'मुगु': '65', 'mugu': '65',
+  'हुम्ला': '66', 'humla': '66',
+  'बाजुरा': '67', 'bajura': '67',
+  'बझाङ': '68', 'bajhang': '68',
+  'अछाम': '69', 'achham': '69',
+  'डोटी': '70', 'doti': '70',
+  'कैलाली': '71', 'kailali': '71',
+  'कञ्चनपुर': '72', 'कन्चनपुर': '72', 'kanchanpur': '72',
+  'डडेल्धुरा': '73', 'dadeldhura': '73',
+  'बैतडी': '74', 'baitadi': '74',
+  'दार्चुला': '75', 'darchula': '75',
+  'रुकुम (पूर्वी भाग)': '76', 'रुकुम पूर्व': '76', 'पूर्वी रुकुम': '76', 'rukum east': '76',
+  'नवलपरासी (बर्दघाट सुस्ता पूर्व)': '77', 'नवलपरासी (ब.सु.पूर्व)': '77', 'नवलपरासी पूर्व': '77', 'नवलपुर': '77', 'nawalparasi east': '77', 'nawalpur': '77'
 };
 
 function districtNameToCode(nameOrCode, fallback = '10') {
@@ -359,10 +397,41 @@ function districtNameToCode(nameOrCode, fallback = '10') {
   const lower = clean.toLowerCase();
   if (DISTRICT_CODE_MAP[clean]) return DISTRICT_CODE_MAP[clean];
   if (DISTRICT_CODE_MAP[lower]) return DISTRICT_CODE_MAP[lower];
-  for (const [k, v] of Object.entries(DISTRICT_CODE_MAP)) {
+
+  // Handle split districts (Nawalparasi East=77 / West=48, Rukum East=76 / West=54) regardless of punctuation/abbreviations
+  if (/नवलपरासी|nawalparasi|नवलपुर|nawalpur/i.test(clean)) {
+    if (/पश्चिम|west/i.test(clean)) return '48';
+    return '77';
+  }
+  if (/रुकुम|rukum/i.test(clean)) {
+    if (/पूर्व|पूर्वी|east/i.test(clean)) return '76';
+    return '54';
+  }
+
+  // Match longer keys first so specific district names beat shorter substrings
+  const entries = Object.entries(DISTRICT_CODE_MAP).sort((a, b) => b[0].length - a[0].length);
+  for (const [k, v] of entries) {
     if (lower.includes(k) || clean.includes(k)) return v;
   }
   return fallback;
+}
+
+function districtCodeToNameNp(code) {
+  const c = nepaliToAsciiDigits(String(code || '').trim());
+  if (!c) return '';
+  for (const [k, v] of Object.entries(DISTRICT_CODE_MAP)) {
+    if (v === c && /[\u0900-\u097F]/.test(k)) return k;
+  }
+  return '';
+}
+
+function districtCodeToNameEn(code) {
+  const c = nepaliToAsciiDigits(String(code || '').trim());
+  if (!c) return '';
+  for (const [k, v] of Object.entries(DISTRICT_CODE_MAP)) {
+    if (v === c && /^[a-z\s]+$/i.test(k)) return k.toUpperCase();
+  }
+  return '';
 }
 
 function mapGenderToCd(val) {
@@ -435,6 +504,8 @@ module.exports = {
   todayBsApprox,
   computeFiscalYearFromBs,
   districtNameToCode,
+  districtCodeToNameNp,
+  districtCodeToNameEn,
   mapGenderToCd,
   mapBirthSiteToCd,
   mapBirthHelperToCd,

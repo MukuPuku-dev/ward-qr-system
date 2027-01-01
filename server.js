@@ -19,7 +19,7 @@ const {
   getLocalLanIp
 } = require('./services/storage');
 const { extractCitizenshipData } = require('./services/aiExtractor');
-const { todayBsApprox } = require('./services/smartDefaults');
+const { todayBsApprox, districtCodeToNameNp, districtCodeToNameEn } = require('./services/smartDefaults');
 const { renderCitizenshipFormHtml } = require('./services/formRenderer');
 const { listPrinters, generatePdfForSubmission, printPdfDirectly } = require('./services/printer');
 const { SERVICES, getServiceById } = require('./services/serviceCatalog');
@@ -31,6 +31,7 @@ const {
   fillDonidcrBirthForm,
   verifyCimsWithDonidcr,
   fetchMarriageDetailFromDonidcr,
+  fetchBirthDetailFromMember,
   submitDonidcrBirthDirect,
   fillDonidcrMarriageForm,
   submitDonidcrMarriageDirect,
@@ -1250,6 +1251,62 @@ app.post('/api/donidcr/cims', async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Direct Online Birth Registration Lookup (/Common/GetBirthDetailFromMember) — used for Nabalak Parichayapatra auto-fill
+app.post('/api/donidcr/birth-detail', async (req, res) => {
+  try {
+    const birthRegNo = String(req.body?.birthRegNo || req.body?.birthId || '').trim();
+    if (!birthRegNo) return res.status(400).json({ ok: false, error: 'Birth Registration No. is required.' });
+    const raw = await fetchBirthDetailFromMember(birthRegNo, getSettings());
+    if (!raw || (!raw.firstNameLoc && !raw.firstNameEng && !raw.fatherFnameLoc)) {
+      return res.json({ ok: false, notFound: true, message: 'No birth registration record found in DONIDCR for this number.' });
+    }
+    const joinName = (...parts) => parts.map((p) => String(p || '').trim()).filter(Boolean).join(' ');
+    const pad2 = (v) => (v ? String(v).trim().padStart(2, '0') : '');
+    const mkDate = (y, m, d) => (y && m && d ? `${String(y).trim()}/${pad2(m)}/${pad2(d)}` : '');
+    const genderCd = String(raw.genderCd || raw.gender || '').trim();
+    const genderNp = genderCd === '2' ? 'महिला' : genderCd === '3' ? 'अन्य' : 'पुरुष';
+    const settings = getSettings();
+    const distNp = districtCodeToNameNp(raw.birthDistrictCd) || settings.officeDistrictNp || 'सुनसरी';
+    const distEn = districtCodeToNameEn(raw.birthDistrictCd) || 'SUNSARI';
+    const munNp = (settings.municipalityNameNp || 'इनरुवा नगरपालिका').replace(/\s+(नगरपालिका|गाउँपालिका|उपमहानगरपालिका|महानगरपालिका)$/, '').trim() || 'इनरुवा';
+    const munEn = (settings.municipalityNameEn || 'INARUWA').replace(/\s+(MUNICIPALITY|RURAL MUNICIPALITY|METROPOLITAN CITY)$/i, '').trim() || 'INARUWA';
+    const ward = String(raw.birthWardNo || settings.wardNoEn || '2').trim();
+
+    const normalized = {
+      birthRegNo,
+      nameNp: joinName(raw.firstNameLoc, raw.middleNameLoc, raw.lastNameLoc),
+      nameEn: joinName(raw.firstNameEng, raw.middleNameEng, raw.lastNameEng).toUpperCase(),
+      genderNp,
+      dobBs: mkDate(raw.birthYearLoc, raw.birthMonthLoc, raw.birthDayLoc),
+      birthPlaceNp: String(raw.birthAddressLoc || `${munNp}-${ward}`).trim(),
+      birthPlaceEn: String(raw.birthAddressEng || `${munEn}-${ward}`).trim().toUpperCase(),
+      districtNp: distNp,
+      districtEn: distEn,
+      municipalityNp: munNp,
+      municipalityEn: munEn,
+      wardNo: ward,
+      father: {
+        nameNp: joinName(raw.fatherFnameLoc, raw.fatherMnameLoc, raw.fatherLnameLoc),
+        nameEn: joinName(raw.fatherFnameEng, raw.fatherMnameEng, raw.fatherLnameEng).toUpperCase(),
+        ctzNo: String(raw.fatherCtzNo || raw.fatherCitizenshipNo || '').trim(),
+        ctzIssueDateBs: mkDate(raw.fatherCtzIssueYearLoc, raw.fatherCtzIssueMonthLoc, raw.fatherCtzIssueDayLoc),
+        ctzIssueDistrictNp: districtCodeToNameNp(raw.fatherCtzIssueDistrictCd) || ''
+      },
+      mother: {
+        nameNp: joinName(raw.motherFnameLoc, raw.motherMnameLoc, raw.motherLnameLoc),
+        nameEn: joinName(raw.motherFnameEng, raw.motherMnameEng, raw.motherLnameEng).toUpperCase(),
+        ctzNo: String(raw.motherCtzNo || raw.motherCitizenshipNo || '').trim(),
+        ctzIssueDateBs: mkDate(raw.motherCtzIssueYearLoc, raw.motherCtzIssueMonthLoc, raw.motherCtzIssueDayLoc),
+        ctzIssueDistrictNp: districtCodeToNameNp(raw.motherCtzIssueDistrictCd) || ''
+      },
+      grandfatherNameNp: joinName(raw.gfatherFnameLoc, raw.gfatherMnameLoc, raw.gfatherLnameLoc)
+    };
+    res.json({ ok: true, normalized, raw });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
