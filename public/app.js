@@ -681,14 +681,16 @@ function applyServiceVisibility(svcId) {
     el.style.display = isVitalOrPhoto ? 'none' : '';
   });
 
+  const isNabalak = svcId === 'nabalak_id';
   setShow('autofillDonidcrBtn', isBirth);
   setShow('directPostBirthBtn', isBirth);
   setShow('fillDefaultParentDobsBtn', isBirth);
   setShow('autofillMarriageBtn', isMarriage);
   setShow('directSubmitMarriageBtn', isMarriage);
   setShow('directSubmitMigrationBtn', isMigration);
-  setShow('cimsVerifyBtn', !isPhotocopy);
-  setShow('reanalyzeBtn', !isPhotocopy);
+  setShow('openNabalakSifarisBtn', isNabalak);
+  setShow('cimsVerifyBtn', !isPhotocopy && !isNabalak);
+  setShow('reanalyzeBtn', !isPhotocopy && !isNabalak);
 
   setShow('donidcrBirthFields', isBirth, 'flex');
   setShow('donidcrMarriageFields', isMarriage, 'contents');
@@ -1629,15 +1631,58 @@ function pushConfigToSifarisPanel(settingsOverride) {
   } catch {}
 }
 
+let pendingNabalakSifarisPayload = null;
+
 window.addEventListener('message', (event) => {
   if (event?.data?.type === 'WARD_SIFARIS_READY') {
     pushConfigToSifarisPanel();
+    if (pendingNabalakSifarisPayload) {
+      const frame = document.getElementById('sifarisPanelFrame');
+      try {
+        frame?.contentWindow?.postMessage({
+          type: 'WARD_SIFARIS_OPEN_NABALAK',
+          payload: pendingNabalakSifarisPayload
+        }, '*');
+      } catch {}
+      pendingNabalakSifarisPayload = null;
+    }
   } else if (event?.data?.type === 'WARD_SIFARIS_OPEN_RECEIVERS_SETTINGS') {
     document.getElementById('openSettingsBtn')?.click();
     setTimeout(() => {
       document.getElementById('frequentReceiversSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 150);
   }
+});
+
+document.getElementById('openNabalakSifarisBtn')?.addEventListener('click', () => {
+  const curSub = state.submissions.find((s) => s.id === state.selectedId);
+  if (!curSub) return;
+  const fd = curSub.formData || {};
+  const extra = curSub.userHints?.extraInputs || {};
+  const payload = {
+    birthRegNo: String(fd.birthRegNo || extra.birthRegNo || '').trim(),
+    applicantRole: (fd.applicantRole || extra.applicantRole) === 'आमा' ? 'आमा' : 'बाबु',
+    phone: String(fd.phone || curSub.userHints?.phone || '').trim()
+  };
+  if (!payload.birthRegNo) {
+    showToast('⚠️ Birth Registration No. is missing.');
+    return;
+  }
+  const frame = document.getElementById('sifarisPanelFrame');
+  const alreadyLoaded = Boolean(frame && frame.getAttribute('src'));
+  if (!alreadyLoaded) {
+    pendingNabalakSifarisPayload = payload;
+  }
+  switchMainPanel('sifaris');
+  if (alreadyLoaded) {
+    try {
+      frame.contentWindow?.postMessage({
+        type: 'WARD_SIFARIS_OPEN_NABALAK',
+        payload
+      }, '*');
+    } catch {}
+  }
+  showToast(`👧 Opening नाबालक परिचयपत्र & fetching Birth Reg #${payload.birthRegNo}...`);
 });
 
 function switchMainPanel(panelName) {

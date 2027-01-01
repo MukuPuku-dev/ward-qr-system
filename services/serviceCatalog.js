@@ -114,6 +114,23 @@ const SERVICES = [
     ]
   },
   {
+    id: 'nabalak_id',
+    icon: '👧',
+    titleNp: 'नाबालक परिचयपत्र',
+    titleEn: 'Minor ID Card (अनुसूची-१३)',
+    descNp: 'बच्चाको अनलाइन जन्मदर्ता नं. मात्र राख्नुहोस् — सम्पूर्ण विवरण स्वतः भरिन्छ',
+    showOnQr: true,
+    isDonidcr: false,
+    uploadGuideNp: [
+      'बच्चाको अनलाइन जन्मदर्ता प्रमाण पत्र नं. (Online Birth Reg No.) मात्र भए पुग्छ — फोटो आवश्यक पर्दैन!'
+    ],
+    supportingDoc: null,
+    extraFields: [
+      { name: 'birthRegNo', labelNp: 'बच्चाको अनलाइन जन्मदर्ता प्रमाण पत्र नं. *', labelEn: 'Online Birth Registration No. *', type: 'text', placeholder: 'उदा: 2072111209745' },
+      { name: 'applicantRole', labelNp: 'निवेदक को हुनुहुन्छ? (Applicant)', labelEn: 'Applicant (Father / Mother)', type: 'select', options: ['बाबु', 'आमा'], defaultValue: 'बाबु' }
+    ]
+  },
+  {
     id: 'marriage_registration',
     icon: '💍',
     titleNp: 'विवाह दर्ता',

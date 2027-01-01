@@ -1457,6 +1457,25 @@ async function extractCitizenshipData({ frontImagePath, backImagePath, supportin
     };
   }
 
+  // Smart Skip-AI for Nabalak Parichayapatra (Minor ID Card): only Birth Registration No. needed (0 AI calls!)
+  if (userHints?.serviceType === 'nabalak_id') {
+    const extraN = userHints?.extraInputs || {};
+    const bReg = String(extraN.birthRegNo || '').trim();
+    const appRole = extraN.applicantRole === 'आमा' ? 'आमा' : 'बाबु';
+    return {
+      serviceType: 'nabalak_id',
+      aiSkipped: true,
+      fullNameNp: bReg ? `नाबालक परिचयपत्र (${bReg})` : 'नाबालक परिचयपत्र',
+      fullNameEn: bReg ? `Minor ID (${bReg})` : 'Minor ID Card',
+      birthRegNo: bReg,
+      applicantRole: appRole,
+      phone: String(userHints?.phone || '').trim(),
+      confidenceNotes: `⚡ Direct Entry (0 AI Calls) — Click "👧 Open & Auto-Fill in Sifaris (अनुसूची-१३)" to populate from DONIDCR Birth Reg #${bReg}.`,
+      recommendedAction: 'माथिको "👧 Open & Auto-Fill in Sifaris (अनुसूची-१३)" थिचेर DONIDCR बाट स्वतः भर्नुहोस् ।',
+      demoMode: false
+    };
+  }
+
   // Smart Skip-AI for Birth Registration when citizen typed Baby + Marriage Reg No. or Parent Ctz details with NO photos (0 AI cost!)
   const extra = userHints?.extraInputs || {};
   if (isBirthReg && imagePaths.length === 0 && !forceAi) {

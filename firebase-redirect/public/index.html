@@ -438,6 +438,14 @@
         ]
       },
       {
+        id: 'nabalak_id', icon: '👧', titleNp: 'नाबालक परिचयपत्र', titleEn: 'Minor ID Card (अनुसूची-१३)',
+        slots: [],
+        extraFields: [
+          { name: 'birthRegNo', labelNp: 'बच्चाको अनलाइन जन्मदर्ता प्रमाण पत्र नं. (Online Birth Reg No.) *', placeholder: 'उदा: 2072111209745' },
+          { name: 'applicantRole', labelNp: 'निवेदक को हुनुहुन्छ? (बाबु वा आमा)', type: 'select', options: ['बाबु', 'आमा'], defaultValue: 'बाबु' }
+        ]
+      },
+      {
         id: 'migration_registration', icon: '🚚', titleNp: 'बसाइँ सराइ दर्ता', titleEn: 'Migration Registration',
         slots: [
           { key: 'frontPhoto', title: '१. परिवार मूलीको नागरिकता अगाडि *', hint: 'स्पष्ट फोटो खिच्नुहोस्' },
@@ -953,8 +961,11 @@
         || uploaded.familyDocs.length || uploaded.photocopyFiles.length
       );
       const hasBirthText = selectedService.id === 'birth_registration' && Boolean(extraInputs.childFullNameNp || extraInputs.childFullNameEn);
-      if (!hasAnyPhoto && !hasBirthText) {
-        errBox.textContent = 'कृपया कम्तीमा एउटा कागजातको फोटो राख्नुहोस् ।';
+      const hasNabalakText = selectedService.id === 'nabalak_id' && Boolean(extraInputs.birthRegNo);
+      if (!hasAnyPhoto && !hasBirthText && !hasNabalakText) {
+        errBox.textContent = selectedService.id === 'nabalak_id'
+          ? 'कृपया बच्चाको अनलाइन जन्मदर्ता प्रमाण पत्र नं. राख्नुहोस् ।'
+          : 'कृपया कम्तीमा एउटा कागजातको फोटो राख्नुहोस् ।';
         errBox.style.display = 'block';
         return;
       }
